@@ -1,0 +1,109 @@
+// Türkçe ve İngilizce metinler. Yeni bir metin eklerken iki dile de ekle.
+const metinler = {
+  tr: {
+    slogan: 'Uzakta olsanız da birlikte oynayın',
+    eposta: 'E-posta',
+    sifre: 'Şifre',
+    girisYap: 'Giriş yap',
+    kayitOl: 'Kayıt ol',
+    cikis: 'Çıkış',
+    bekleyin: 'Bekleyin...',
+    epostaOnay: 'Kayıt tamam. E-postana gelen bağlantıya tıkla, sonra giriş yap.',
+
+    eslesmeBaslik: 'Partnerinle eşleş',
+    eslesmeAciklama: 'Biriniz kod oluştursun, diğeriniz o kodu girsin.',
+    kodOlustur: 'Kod oluştur',
+    kodunuz: 'Kodun',
+    koduPaylas: 'Bu kodu partnerine gönder. O kodu girince otomatik eşleşeceksiniz.',
+    partnerBekleniyor: 'Partnerin bekleniyor...',
+    veya: 'veya',
+    kodGir: 'Partnerinin kodu',
+    eslesBtn: 'Eşleş',
+
+    bagli: '{ad} ile bağlısın',
+    yakinda: 'Oyunlar çok yakında burada olacak.',
+
+    hataGiris: 'E-posta veya şifre hatalı.',
+    hataKayitli: 'Bu e-posta zaten kayıtlı. Giriş yapmayı dene.',
+    hataSifre: 'Şifre en az 6 karakter olmalı.',
+    hataZaten: 'Zaten bir partnerle eşleşmişsin.',
+    hataKod: 'Bu kod bulunamadı. Harfleri kontrol et.',
+    hataKendi: 'Kendi kodunu giremezsin.',
+    hataBos: 'Lütfen tüm alanları doldur.',
+  },
+  en: {
+    slogan: 'Play together, even when you are apart',
+    eposta: 'Email',
+    sifre: 'Password',
+    girisYap: 'Log in',
+    kayitOl: 'Sign up',
+    cikis: 'Log out',
+    bekleyin: 'Please wait...',
+    epostaOnay: 'Signed up. Click the link in your email, then log in.',
+
+    eslesmeBaslik: 'Pair with your partner',
+    eslesmeAciklama: 'One of you creates a code, the other enters it.',
+    kodOlustur: 'Create code',
+    kodunuz: 'Your code',
+    koduPaylas: 'Send this code to your partner. You will be paired as soon as they enter it.',
+    partnerBekleniyor: 'Waiting for your partner...',
+    veya: 'or',
+    kodGir: "Your partner's code",
+    eslesBtn: 'Pair',
+
+    bagli: 'You are connected with {ad}',
+    yakinda: 'Games are coming here very soon.',
+
+    hataGiris: 'Wrong email or password.',
+    hataKayitli: 'This email is already registered. Try logging in.',
+    hataSifre: 'Password must be at least 6 characters.',
+    hataZaten: 'You are already paired with a partner.',
+    hataKod: 'Code not found. Check the letters.',
+    hataKendi: 'You cannot enter your own code.',
+    hataBos: 'Please fill in all fields.',
+  },
+};
+
+function kayitliDil() {
+  try {
+    return localStorage.getItem('dil');
+  } catch {
+    return null;
+  }
+}
+
+let aktifDil = kayitliDil() || (navigator.language.startsWith('tr') ? 'tr' : 'en');
+document.documentElement.lang = aktifDil;
+
+// t('bagli', { ad: 'Ayşe' }) gibi değişkenli de kullanılabilir
+export function t(anahtar, degerler = {}) {
+  let metin = metinler[aktifDil][anahtar] ?? anahtar;
+  for (const [k, v] of Object.entries(degerler)) metin = metin.replaceAll(`{${k}}`, v);
+  return metin;
+}
+
+export function dil() {
+  return aktifDil;
+}
+
+export function dilDegistir() {
+  aktifDil = aktifDil === 'tr' ? 'en' : 'tr';
+  document.documentElement.lang = aktifDil;
+  try {
+    localStorage.setItem('dil', aktifDil);
+  } catch {
+    /* tarayıcı izin vermezse sorun değil */
+  }
+}
+
+// Supabase'den gelen hata mesajlarını kullanıcının diline çevirir
+export function hataMetni(hata) {
+  const m = hata?.message || String(hata);
+  if (m.includes('Invalid login credentials')) return t('hataGiris');
+  if (m.includes('already registered')) return t('hataKayitli');
+  if (m.includes('at least 6')) return t('hataSifre');
+  if (m.includes('Zaten bir partnerle')) return t('hataZaten');
+  if (m.includes('Kod bulunamadı')) return t('hataKod');
+  if (m.includes('Kendi kodunu')) return t('hataKendi');
+  return m;
+}
