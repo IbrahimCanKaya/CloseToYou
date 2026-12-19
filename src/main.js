@@ -2,6 +2,7 @@ import './style.css';
 import { baslatGokyuzu } from './gokyuzu.js';
 import { supabase } from './supabase.js';
 import { t, dil, dilDegistir, hataMetni } from './dil.js';
+import { ciftKanali } from './baglanti.js';
 
 baslatGokyuzu('oyun');
 
@@ -17,6 +18,7 @@ function ciz(html, ekranFonksiyonu) {
   clearInterval(bekleyici);
   bekleyici = null;
   sonEkran = ekranFonksiyonu;
+  ekranAdi = '';
   ekran.innerHTML = `
     <button class="dil-btn" id="dilBtn">${dil() === 'tr' ? 'EN' : 'TR'}</button>
     <div class="kart">${html}</div>
@@ -187,8 +189,21 @@ function koduGoster(kod) {
 }
 
 // ---------------------------------------------------------
-// 3. Ana ekran (şimdilik sadece kiminle bağlı olduğunu gösteriyor)
+// 3. Ana ekran: partner durumu, oyun listesi, davetler
 // ---------------------------------------------------------
+
+let kanal = null; // çiftin gerçek zamanlı kanalı
+let kanalCiftId = null;
+let partnerAdi = '?';
+let aktifCiftId = null;
+let odaDurumu = null; // açık oyun odası
+let ekranAdi = ''; // 'ana' | 'oda' | diğer
+
+const OYUNLAR = [
+  { id: 'test', ad: 'oyunTest', hazir: true },
+  { id: 'puzzle', ad: 'oyunPuzzle', hazir: false },
+  { id: 'cizim', ad: 'oyunCizim', hazir: false },
+];
 
 async function anaEkran(ciftId) {
   const {
@@ -208,23 +223,141 @@ async function anaEkran(ciftId) {
     .select('ad')
     .eq('id', partnerId)
     .single();
+  partnerAdi = partner?.ad || '?';
+  aktifCiftId = ciftId;
+
+  // Kanalı sadece bir kez aç (dil değişince yeniden açılmasın)
+  if (kanalCiftId !== ciftId) {
+    kanal?.kapat();
+    kanal = ciftKanali(ciftId, user.id);
+    kanalCiftId = ciftId;
+    kanal.durumDinle(durumuGuncelle);
+    kanal.dinle(anaMesajlar);
+  }
 
   ciz(
     `
     <div class="kalp">♥</div>
     <h2 id="bagliMetni"></h2>
-    <p class="alt">${t('yakinda')}</p>
+    <p class="durum"><span id="durumNokta" class="nokta"></span><span id="durumMetni"></span></p>
+    <div id="davetAlani"></div>
+    <div class="oyunlar">
+      ${OYUNLAR.map(
+        (o) => `<button class="oyun-kart" data-oyun="${o.id}" ${o.hazir ? '' : 'disabled'}>
+          ${t(o.ad)}${o.hazir ? '' : ` <small>· ${t('yakinda')}</small>`}
+        </button>`,
+      ).join('')}
+    </div>
+    <p id="hata" class="hata"></p>
     <button id="cikisBtn" class="metin-btn">${t('cikis')}</button>
   `,
     () => anaEkran(ciftId),
   );
+  ekranAdi = 'ana';
 
   // Kullanıcının yazdığı isim innerHTML ile değil textContent ile eklenir (güvenlik)
-  document.getElementById('bagliMetni').textContent = t('bagli', { ad: partner?.ad || '?' });
+  document.getElementById('bagliMetni').textContent = t('bagli', { ad: partnerAdi });
   document.getElementById('cikisBtn').onclick = cikisYap;
+  document.querySelectorAll('.oyun-kart[data-oyun]').forEach((btn) => {
+    btn.onclick = () => davetEt(btn.dataset.oyun);
+  });
+  durumuGuncelle(kanal.partnerCevrimici);
+}
+
+function durumuGuncelle(cevrimici) {
+  if (ekranAdi !== 'ana') return;
+  document.getElementById('durumNokta')?.classList.toggle('acik', cevrimici);
+  const metin = document.getElementById('durumMetni');
+  if (metin) metin.textContent = t(cevrimici ? 'cevrimici' : 'cevrimdisi', { ad: partnerAdi });
+  // Partner çevrimdışıyken davet gönderilemez
+  document.querySelectorAll('.oyun-kart[data-oyun]').forEach((btn) => {
+    const oyun = OYUNLAR.find((o) => o.id === btn.dataset.oyun);
+    btn.disabled = !oyun.hazir || !cevrimici;
+  });
+}
+
+function oyunAdi(id) {
+  return t(OYUNLAR.find((o) => o.id === id)?.ad || id);
+}
+
+function davetEt(oyun) {
+  kanal.gonder('davet', { oyun });
+  const alan = document.getElementById('davetAlani');
+  alan.innerHTML = '<p class="bekleniyor"></p>';
+  alan.firstChild.textContent = t('davetGonderildi', { ad: partnerAdi });
+}
+
+function davetGoster(oyun) {
+  const alan = document.getElementById('davetAlani');
+  if (!alan) return;
+  alan.innerHTML = `
+    <div class="davet">
+      <p id="davetMetni"></p>
+      <div class="davet-butonlar">
+        <button id="katilBtn">${t('katil')}</button>
+        <button id="redBtn" class="ikincil">${t('simdiDegil')}</button>
+      </div>
+    </div>
+  `;
+  document.getElementById('davetMetni').textContent = t('davetGeldi', {
+    ad: partnerAdi,
+    oyun: oyunAdi(oyun),
+  });
+  document.getElementById('katilBtn').onclick = () => {
+    kanal.gonder('kabul', { oyun });
+    odaAc(oyun);
+  };
+  document.getElementById('redBtn').onclick = () => {
+    kanal.gonder('ret', { oyun });
+    alan.innerHTML = '';
+  };
+}
+
+// Ana ekran ve oda dışındaki genel mesajlar
+function anaMesajlar(tip, veri) {
+  if (tip === 'davet' && ekranAdi === 'ana') davetGoster(veri.oyun);
+  if (tip === 'kabul' && ekranAdi === 'ana') odaAc(veri.oyun);
+  if (tip === 'ret' && ekranAdi === 'ana') {
+    document.getElementById('davetAlani').innerHTML = '';
+    document.getElementById('hata').textContent = t('reddedildi', { ad: partnerAdi });
+  }
+  if (tip === 'odadanCikti' && ekranAdi === 'oda') {
+    odadanCik(false).then(() => {
+      document.getElementById('hata').textContent = t('partnerCikti', { ad: partnerAdi });
+    });
+  }
+}
+
+// ---------------------------------------------------------
+// 4. Oyun odası
+// ---------------------------------------------------------
+
+async function odaAc(oyun) {
+  clearInterval(bekleyici);
+  ekranAdi = 'oda';
+  sonEkran = null;
+  ekran.innerHTML = `<button class="cik-btn" id="odaCikBtn">${t('odadanCik')}</button>`;
+  document.getElementById('odaCikBtn').onclick = () => odadanCik(true);
+
+  // Oyun kodu sadece gerektiğinde yüklenir
+  const { odaBaslat } = await import('./oda.js');
+  odaDurumu = odaBaslat('oda', kanal, t('testBaslik'));
+}
+
+async function odadanCik(partnereHaberVer) {
+  if (partnereHaberVer) kanal.gonder('odadanCikti');
+  odaDurumu?.kapat();
+  odaDurumu = null;
+  await anaEkran(aktifCiftId);
 }
 
 async function cikisYap() {
+  odaDurumu?.kapat();
+  odaDurumu = null;
+  await kanal?.kapat();
+  kanal = null;
+  kanalCiftId = null;
+  ekranAdi = '';
   await supabase.auth.signOut();
   girisEkrani();
 }

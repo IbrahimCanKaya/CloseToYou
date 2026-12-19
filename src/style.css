@@ -27,16 +27,33 @@ body {
   z-index: 0;
 }
 
+#oda {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+}
+
+#oda:empty {
+  display: none;
+}
+
 /* Ekranlar gökyüzünün üstünde ortalanır */
 #ekran {
   position: fixed;
   inset: 0;
-  z-index: 1;
+  z-index: 2;
+  pointer-events: none; /* boş alana tıklama alttaki oyuna geçsin */
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 20px;
   overflow-y: auto;
+}
+
+.kart,
+.dil-btn,
+.cik-btn {
+  pointer-events: auto;
 }
 
 .kart {
@@ -204,4 +221,80 @@ button.metin-btn {
   50% {
     opacity: 0.4;
   }
+}
+
+/* Partner durumu */
+.durum {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--lavanta);
+  font-size: 0.95rem;
+}
+
+.nokta {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: rgba(200, 182, 226, 0.4);
+}
+
+.nokta.acik {
+  background: #9be3b4;
+  box-shadow: 0 0 8px #9be3b4;
+}
+
+/* Oyun listesi */
+.oyunlar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.oyun-kart {
+  background: rgba(189, 224, 254, 0.15);
+  color: var(--krem);
+  border: 1px solid rgba(189, 224, 254, 0.4);
+  border-radius: 16px;
+}
+
+.oyun-kart:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.oyun-kart small {
+  font-weight: 600;
+  color: var(--lavanta);
+}
+
+/* Gelen davet */
+.davet {
+  padding: 16px;
+  border-radius: 18px;
+  background: rgba(244, 194, 215, 0.15);
+  border: 1px solid var(--pembe);
+}
+
+.davet p {
+  margin: 0 0 12px;
+}
+
+.davet-butonlar {
+  display: flex;
+  gap: 8px;
+}
+
+/* Odadan çık düğmesi */
+.cik-btn {
+  position: fixed;
+  top: 16px;
+  left: 16px;
+  width: auto;
+  padding: 10px 18px;
+  background: rgba(200, 182, 226, 0.2);
+  color: var(--krem);
 }
