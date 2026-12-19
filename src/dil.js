@@ -35,6 +35,10 @@ const metinler = {
     odadanCik: '← Odadan çık',
     partnerCikti: '{ad} odadan çıktı.',
     testBaslik: 'Yıldızı birlikte sürükleyin',
+    puzzleBaslik: 'Resmi birlikte tamamlayın',
+    tamamlandi: 'Tamamladınız!',
+    sure: 'Süre: {sure}',
+    anaEkranaDon: 'Ana ekrana dön',
 
     hataGiris: 'E-posta veya şifre hatalı.',
     hataKayitli: 'Bu e-posta zaten kayıtlı. Giriş yapmayı dene.',
@@ -79,6 +83,10 @@ const metinler = {
     odadanCik: '← Leave room',
     partnerCikti: '{ad} left the room.',
     testBaslik: 'Drag the star together',
+    puzzleBaslik: 'Complete the picture together',
+    tamamlandi: 'You did it!',
+    sure: 'Time: {sure}',
+    anaEkranaDon: 'Back to home',
 
     hataGiris: 'Wrong email or password.',
     hataKayitli: 'This email is already registered. Try logging in.',

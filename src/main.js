@@ -4,7 +4,8 @@ import { supabase } from './supabase.js';
 import { t, dil, dilDegistir, hataMetni } from './dil.js';
 import { ciftKanali } from './baglanti.js';
 
-baslatGokyuzu('oyun');
+// Oda açıkken arka plandaki gökyüzü durdurulur, böylece tek oyun çizilir ve takılma olmaz
+const gokyuzu = baslatGokyuzu('oyun');
 
 const ekran = document.getElementById('ekran');
 let bekleyici = null; // partner beklerken çalışan zamanlayıcı
@@ -196,12 +197,14 @@ let kanal = null; // çiftin gerçek zamanlı kanalı
 let kanalCiftId = null;
 let partnerAdi = '?';
 let aktifCiftId = null;
+let benimId = null;
+let partnerId = null;
 let odaDurumu = null; // açık oyun odası
 let ekranAdi = ''; // 'ana' | 'oda' | diğer
 
 const OYUNLAR = [
   { id: 'test', ad: 'oyunTest', hazir: true },
-  { id: 'puzzle', ad: 'oyunPuzzle', hazir: false },
+  { id: 'puzzle', ad: 'oyunPuzzle', hazir: true },
   { id: 'cizim', ad: 'oyunCizim', hazir: false },
 ];
 
@@ -217,7 +220,8 @@ async function anaEkran(ciftId) {
     .single();
   if (error) throw error;
 
-  const partnerId = cift.kullanici1 === user.id ? cift.kullanici2 : cift.kullanici1;
+  benimId = user.id;
+  partnerId = cift.kullanici1 === user.id ? cift.kullanici2 : cift.kullanici1;
   const { data: partner } = await supabase
     .from('kullanicilar')
     .select('ad')
@@ -281,13 +285,15 @@ function oyunAdi(id) {
 }
 
 function davetEt(oyun) {
-  kanal.gonder('davet', { oyun });
+  // Tohum: iki tarafta da aynı oyun düzeninin (resim, parça dağılımı) oluşması için
+  const tohum = Math.floor(Math.random() * 1e9);
+  kanal.gonder('davet', { oyun, tohum });
   const alan = document.getElementById('davetAlani');
   alan.innerHTML = '<p class="bekleniyor"></p>';
   alan.firstChild.textContent = t('davetGonderildi', { ad: partnerAdi });
 }
 
-function davetGoster(oyun) {
+function davetGoster(oyun, tohum) {
   const alan = document.getElementById('davetAlani');
   if (!alan) return;
   alan.innerHTML = `
@@ -304,8 +310,8 @@ function davetGoster(oyun) {
     oyun: oyunAdi(oyun),
   });
   document.getElementById('katilBtn').onclick = () => {
-    kanal.gonder('kabul', { oyun });
-    odaAc(oyun);
+    kanal.gonder('kabul', { oyun, tohum });
+    odaAc(oyun, tohum);
   };
   document.getElementById('redBtn').onclick = () => {
     kanal.gonder('ret', { oyun });
@@ -315,8 +321,8 @@ function davetGoster(oyun) {
 
 // Ana ekran ve oda dışındaki genel mesajlar
 function anaMesajlar(tip, veri) {
-  if (tip === 'davet' && ekranAdi === 'ana') davetGoster(veri.oyun);
-  if (tip === 'kabul' && ekranAdi === 'ana') odaAc(veri.oyun);
+  if (tip === 'davet' && ekranAdi === 'ana') davetGoster(veri.oyun, veri.tohum);
+  if (tip === 'kabul' && ekranAdi === 'ana') odaAc(veri.oyun, veri.tohum);
   if (tip === 'ret' && ekranAdi === 'ana') {
     document.getElementById('davetAlani').innerHTML = '';
     document.getElementById('hata').textContent = t('reddedildi', { ad: partnerAdi });
@@ -332,7 +338,7 @@ function anaMesajlar(tip, veri) {
 // 4. Oyun odası
 // ---------------------------------------------------------
 
-async function odaAc(oyun) {
+async function odaAc(oyun, tohum) {
   clearInterval(bekleyici);
   ekranAdi = 'oda';
   sonEkran = null;
@@ -341,19 +347,45 @@ async function odaAc(oyun) {
 
   // Oyun kodu sadece gerektiğinde yüklenir
   const { odaBaslat } = await import('./oda.js');
-  odaDurumu = odaBaslat('oda', kanal, t('testBaslik'));
+  gokyuzu.pause();
+  odaDurumu = await odaBaslat('oda', oyun, {
+    kanal,
+    benimId,
+    partnerId,
+    tohum,
+    bitti: oyunBitti,
+  });
+}
+
+// Oyun bitince sonuç kartını göster
+function oyunBitti(sureMs) {
+  if (ekranAdi !== 'oda') return;
+  ekranAdi = 'bitis';
+  const sn = Math.round(sureMs / 1000);
+  const sure = `${Math.floor(sn / 60)}:${String(sn % 60).padStart(2, '0')}`;
+  ekran.innerHTML = `
+    <div class="kart bitis">
+      <h2>${t('tamamlandi')}</h2>
+      <p class="alt">${t('sure', { sure })}</p>
+      <button id="donBtn">${t('anaEkranaDon')}</button>
+    </div>
+  `;
+  // Oyun bittiğinde çıkış partnere "odadan çıktı" diye bildirilmez
+  document.getElementById('donBtn').onclick = () => odadanCik(false);
 }
 
 async function odadanCik(partnereHaberVer) {
   if (partnereHaberVer) kanal.gonder('odadanCikti');
   odaDurumu?.kapat();
   odaDurumu = null;
+  gokyuzu.resume();
   await anaEkran(aktifCiftId);
 }
 
 async function cikisYap() {
   odaDurumu?.kapat();
   odaDurumu = null;
+  gokyuzu.resume();
   await kanal?.kapat();
   kanal = null;
   kanalCiftId = null;

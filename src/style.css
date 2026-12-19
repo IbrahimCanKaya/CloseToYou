@@ -298,3 +298,11 @@ button.metin-btn {
   background: rgba(200, 182, 226, 0.2);
   color: var(--krem);
 }
+
+/* Oyun sonu kartı: ekranın altında, kalbi kapatmasın */
+.kart.bitis {
+  align-self: flex-end;
+  margin-bottom: 6vh;
+  max-width: 340px;
+  padding: 24px;
+}
