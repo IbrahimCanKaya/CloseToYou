@@ -39,6 +39,9 @@ const metinler = {
     tamamlandi: 'Tamamladınız!',
     sure: 'Süre: {sure}',
     anaEkranaDon: 'Ana ekrana dön',
+    yildizSayisi: 'Gökyüzünüzde {n} yıldız var',
+    ilkYildiz: 'Birlikte bir oyun bitirin, gökyüzünüze ilk yıldız gelsin.',
+    yildizEklendi: 'Gökyüzünüze yeni bir yıldız eklendi ✦',
 
     hataGiris: 'E-posta veya şifre hatalı.',
     hataKayitli: 'Bu e-posta zaten kayıtlı. Giriş yapmayı dene.',
@@ -87,6 +90,9 @@ const metinler = {
     tamamlandi: 'You did it!',
     sure: 'Time: {sure}',
     anaEkranaDon: 'Back to home',
+    yildizSayisi: 'Your sky has {n} stars',
+    ilkYildiz: 'Finish a game together to get your first star.',
+    yildizEklendi: 'A new star was added to your sky ✦',
 
     hataGiris: 'Wrong email or password.',
     hataKayitli: 'This email is already registered. Try logging in.',

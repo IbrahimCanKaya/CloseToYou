@@ -3,6 +3,14 @@ import { kalpYolu } from './oyunlar/resim.js';
 
 // Oyun sonu efektleri. Her oyun bunları kullanabilir.
 
+// Gerçek zamanlı bekleme. Phaser'ın kendi saati yavaş cihazlarda (düşük FPS) geride
+// kalabildiği için efektlerin sırası normal saatle tutulur.
+export function bekle(sahne, ms, fonksiyon) {
+  setTimeout(() => {
+    if (sahne.sys?.displayList) fonksiyon(); // sahne kapandıysa çalıştırma
+  }, ms);
+}
+
 const KALP = 420; // büyük kalbin doku boyutu
 
 // Gerekli dokuları bir kez oluşturur
@@ -152,7 +160,7 @@ export function kalpBirlesmesi(sahne, x, y, bitince) {
     });
   }
 
-  sahne.time.delayedCall(1700, () => {
+  bekle(sahne, 1700, () => {
     sol.iz.stop();
     sag.iz.stop();
     sol.k.destroy();
@@ -240,6 +248,6 @@ export function kalpBirlesmesi(sahne, x, y, bitince) {
       .setDepth(D + 1);
 
     // Sonuç kartı, kalp bir süre izlendikten sonra gelir
-    sahne.time.delayedCall(2200, () => bitince?.());
+    bekle(sahne, 2200, () => bitince?.());
   });
 }

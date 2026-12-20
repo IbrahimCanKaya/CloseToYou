@@ -306,3 +306,9 @@ button.metin-btn {
   max-width: 340px;
   padding: 24px;
 }
+
+/* Ana ekranda kart aşağıda durur, üstte çiftin gökyüzü görünür */
+.kart.ana {
+  align-self: flex-end;
+  margin-bottom: 4vh;
+}

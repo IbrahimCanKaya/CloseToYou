@@ -1,5 +1,5 @@
 import './style.css';
-import { baslatGokyuzu } from './gokyuzu.js';
+import { baslatGokyuzu, gokyuzuHazir } from './gokyuzu.js';
 import { supabase } from './supabase.js';
 import { t, dil, dilDegistir, hataMetni } from './dil.js';
 import { ciftKanali } from './baglanti.js';
@@ -201,6 +201,9 @@ let benimId = null;
 let partnerId = null;
 let odaDurumu = null; // açık oyun odası
 let ekranAdi = ''; // 'ana' | 'oda' | diğer
+let aktifOyun = null; // { oyun, tohum }
+let yeniYildizId = null; // ana ekrana dönünce gelişi canlandırılacak yıldız
+let yildizSozu = null; // yıldız kaydı sürüyorsa bitmesini beklemek için
 
 const OYUNLAR = [
   { id: 'test', ad: 'oyunTest', hazir: true },
@@ -244,6 +247,7 @@ async function anaEkran(ciftId) {
     <div class="kalp">♥</div>
     <h2 id="bagliMetni"></h2>
     <p class="durum"><span id="durumNokta" class="nokta"></span><span id="durumMetni"></span></p>
+    <p id="yildizMetni" class="alt"></p>
     <div id="davetAlani"></div>
     <div class="oyunlar">
       ${OYUNLAR.map(
@@ -266,6 +270,36 @@ async function anaEkran(ciftId) {
     btn.onclick = () => davetEt(btn.dataset.oyun);
   });
   durumuGuncelle(kanal.partnerCevrimici);
+  ekran.querySelector('.kart').classList.add('ana');
+  await yildizlariGoster(ciftId);
+}
+
+// Çiftin gökyüzündeki yıldızlarını yükleyip arka plana çizer
+async function yildizlariGoster(ciftId) {
+  // Oyun yeni bittiyse önce yıldızın kaydedilmesini bekle
+  if (yildizSozu) {
+    await yildizSozu;
+    yildizSozu = null;
+  }
+  const { data: yildizlar, error } = await supabase
+    .from('yildizlar')
+    .select('id, oyun, x, y')
+    .eq('cift_id', ciftId)
+    .order('id');
+  if (error) return hataGoster(error);
+
+  const sahne = await gokyuzuHazir;
+  sahne.ciftYildizlariniCiz(yildizlar, yeniYildizId);
+
+  const metin = document.getElementById('yildizMetni');
+  if (metin) {
+    metin.textContent = yeniYildizId
+      ? t('yildizEklendi')
+      : yildizlar.length
+        ? t('yildizSayisi', { n: yildizlar.length })
+        : t('ilkYildiz');
+  }
+  yeniYildizId = null;
 }
 
 function durumuGuncelle(cevrimici) {
@@ -340,6 +374,7 @@ function anaMesajlar(tip, veri) {
 
 async function odaAc(oyun, tohum) {
   clearInterval(bekleyici);
+  aktifOyun = { oyun, tohum };
   ekranAdi = 'oda';
   sonEkran = null;
   ekran.innerHTML = `<button class="cik-btn" id="odaCikBtn">${t('odadanCik')}</button>`;
@@ -372,6 +407,17 @@ function oyunBitti(sureMs) {
   `;
   // Oyun bittiğinde çıkış partnere "odadan çıktı" diye bildirilmez
   document.getElementById('donBtn').onclick = () => odadanCik(false);
+
+  // Gökyüzüne yıldız ekle (iki oyuncu da çağırır, veritabanı tek yıldız tutar)
+  yildizSozu = supabase
+    .rpc('yildiz_ekle', {
+      p_oyun: aktifOyun.oyun,
+      p_oturum: String(aktifOyun.tohum),
+      p_sure_ms: Math.round(sureMs),
+    })
+    .then(({ data, error }) => {
+      if (!error && data) yeniYildizId = data.id;
+    });
 }
 
 async function odadanCik(partnereHaberVer) {
@@ -383,6 +429,7 @@ async function odadanCik(partnereHaberVer) {
 }
 
 async function cikisYap() {
+  (await gokyuzuHazir).ciftYildizlariniTemizle();
   odaDurumu?.kapat();
   odaDurumu = null;
   gokyuzu.resume();

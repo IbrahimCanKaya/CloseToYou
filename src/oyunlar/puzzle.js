@@ -3,7 +3,7 @@ import { RENK } from '../gokyuzu.js';
 import { t } from '../dil.js';
 import { puzzleResmiCiz } from './resim.js';
 import { kenarHaritasi, parcaTuvali } from './parca.js';
-import { kalpBirlesmesi } from '../efektler.js';
+import { kalpBirlesmesi, bekle } from '../efektler.js';
 
 const IZGARA = 4; // 4x4 = 16 parça
 const TAHTA = 800; // tahtanın kenar uzunluğu (piksel)
@@ -227,7 +227,7 @@ export class Puzzle extends Phaser.Scene {
     if (this.bitti) return;
     this.bitti = true;
     const sure = Date.now() - this.baslangic;
-    this.time.delayedCall(500, () =>
+    bekle(this, 500, () =>
       kalpBirlesmesi(this, this.scale.width / 2, this.scale.height / 2 - 80, () => this.bittiBildir?.(sure)),
     );
   }
