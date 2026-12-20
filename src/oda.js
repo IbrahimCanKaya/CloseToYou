@@ -4,9 +4,10 @@ import Phaser from 'phaser';
 const SAHNELER = {
   test: () => import('./oyunlar/test.js').then((m) => m.TestOda),
   puzzle: () => import('./oyunlar/puzzle.js').then((m) => m.Puzzle),
+  cizim: () => import('./oyunlar/cizim.js').then((m) => m.CizTahmin),
 };
 
-// ayarlar: { kanal, benimId, partnerId, tohum, bitti(sureMs) }
+// ayarlar: { kanal, benimId, partnerId, partnerAdi, tohum, bitti(sureMs) }
 export async function odaBaslat(kapsayiciId, oyunId, ayarlar) {
   const Sahne = await SAHNELER[oyunId]();
 
@@ -26,7 +27,9 @@ export async function odaBaslat(kapsayiciId, oyunId, ayarlar) {
 
   return {
     kapat() {
-      oyun.scene.scenes[0]?.dinlemeyiBirak?.();
+      const sahne = oyun.scene.scenes[0];
+      sahne?.dinlemeyiBirak?.();
+      sahne?.temizle?.(); // oyunun eklediği HTML parçalarını kaldır
       oyun.destroy(true);
     },
   };

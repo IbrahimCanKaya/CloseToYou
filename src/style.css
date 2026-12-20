@@ -312,3 +312,46 @@ button.metin-btn {
   align-self: flex-end;
   margin-bottom: 4vh;
 }
+
+/* Çiz-Tahmin Et: kelime seçimi ve tahmin kutusu */
+.cizim-dom {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.cizim-dom > * {
+  pointer-events: auto;
+}
+
+.cizim-secim {
+  max-width: 340px;
+}
+
+.tahmin-form {
+  position: fixed;
+  bottom: 3vh;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(520px, 92vw);
+  min-width: 260px;
+  display: flex;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 999px;
+  background: rgba(43, 45, 66, 0.85);
+  border: 1px solid rgba(200, 182, 226, 0.35);
+}
+
+.tahmin-form input {
+  flex: 1;
+  border-radius: 999px;
+}
+
+.tahmin-form button {
+  width: auto;
+  padding: 12px 22px;
+}

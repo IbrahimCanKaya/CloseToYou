@@ -208,7 +208,7 @@ let yildizSozu = null; // yıldız kaydı sürüyorsa bitmesini beklemek için
 const OYUNLAR = [
   { id: 'test', ad: 'oyunTest', hazir: true },
   { id: 'puzzle', ad: 'oyunPuzzle', hazir: true },
-  { id: 'cizim', ad: 'oyunCizim', hazir: false },
+  { id: 'cizim', ad: 'oyunCizim', hazir: true },
 ];
 
 async function anaEkran(ciftId) {
@@ -387,13 +387,14 @@ async function odaAc(oyun, tohum) {
     kanal,
     benimId,
     partnerId,
+    partnerAdi,
     tohum,
     bitti: oyunBitti,
   });
 }
 
 // Oyun bitince sonuç kartını göster
-function oyunBitti(sureMs) {
+function oyunBitti(sureMs, ozet = '') {
   if (ekranAdi !== 'oda') return;
   ekranAdi = 'bitis';
   const sn = Math.round(sureMs / 1000);
@@ -402,9 +403,11 @@ function oyunBitti(sureMs) {
     <div class="kart bitis">
       <h2>${t('tamamlandi')}</h2>
       <p class="alt">${t('sure', { sure })}</p>
+      <p class="alt" id="ozet"></p>
       <button id="donBtn">${t('anaEkranaDon')}</button>
     </div>
   `;
+  document.getElementById('ozet').textContent = ozet; // isim içerebilir, güvenli ekle
   // Oyun bittiğinde çıkış partnere "odadan çıktı" diye bildirilmez
   document.getElementById('donBtn').onclick = () => odadanCik(false);
 
