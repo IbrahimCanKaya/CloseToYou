@@ -355,3 +355,156 @@ button.metin-btn {
   width: auto;
   padding: 12px 22px;
 }
+
+/* Yazılı sohbet */
+#sohbet {
+  position: fixed;
+  z-index: 5;
+}
+
+.sohbet-dugme {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  width: 58px;
+  height: 58px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 1.5rem;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+}
+
+.sohbet-dugme .rozet {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 11px;
+  background: #e0607e;
+  color: #fff;
+  font-size: 0.75rem;
+  line-height: 22px;
+}
+
+.sohbet-panel {
+  position: fixed;
+  right: 20px;
+  bottom: 90px;
+  width: min(360px, calc(100vw - 40px));
+  height: min(480px, calc(100vh - 140px));
+  display: flex;
+  flex-direction: column;
+  border-radius: 24px;
+  background: rgba(43, 45, 66, 0.95);
+  border: 1px solid rgba(200, 182, 226, 0.35);
+  backdrop-filter: blur(10px);
+  overflow: hidden;
+}
+
+.sohbet-panel[hidden] {
+  display: none;
+}
+
+.sohbet-panel header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  border-bottom: 1px solid rgba(200, 182, 226, 0.2);
+  color: var(--pembe);
+}
+
+.sohbet-panel .kapat {
+  width: auto;
+  padding: 4px 8px;
+}
+
+.mesajlar {
+  flex: 1;
+  margin: 0;
+  padding: 14px;
+  list-style: none;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mesajlar li {
+  max-width: 78%;
+  display: flex;
+  flex-direction: column;
+}
+
+.mesajlar li p {
+  margin: 0;
+  padding: 9px 13px;
+  border-radius: 18px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.mesajlar li time {
+  margin-top: 2px;
+  font-size: 0.7rem;
+  color: rgba(255, 244, 230, 0.45);
+}
+
+.mesajlar li.benim {
+  align-self: flex-end;
+  align-items: flex-end;
+}
+
+.mesajlar li.benim p {
+  background: var(--pembe);
+  color: var(--gece);
+  border-bottom-right-radius: 6px;
+}
+
+.mesajlar li.onun {
+  align-self: flex-start;
+}
+
+.mesajlar li.onun p {
+  background: rgba(189, 224, 254, 0.2);
+  color: var(--krem);
+  border-bottom-left-radius: 6px;
+}
+
+.sohbet-form {
+  display: flex;
+  gap: 8px;
+  padding: 10px;
+  border-top: 1px solid rgba(200, 182, 226, 0.2);
+}
+
+.sohbet-form input {
+  flex: 1;
+  border-radius: 999px;
+}
+
+.sohbet-form button {
+  width: 48px;
+  padding: 0;
+}
+
+/* Oyun odasında: düğme sol üstte, panel onun altında açılır */
+#sohbet.oda .sohbet-dugme {
+  top: 12px;
+  left: 168px;
+  right: auto;
+  bottom: auto;
+  width: 46px;
+  height: 46px;
+  font-size: 1.2rem;
+}
+
+#sohbet.oda .sohbet-panel {
+  top: 70px;
+  left: 16px;
+  right: auto;
+  bottom: auto;
+  height: min(420px, calc(100vh - 100px));
+}

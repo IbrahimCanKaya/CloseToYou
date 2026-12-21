@@ -3,6 +3,7 @@ import { baslatGokyuzu, gokyuzuHazir } from './gokyuzu.js';
 import { supabase } from './supabase.js';
 import { t, dil, dilDegistir, hataMetni } from './dil.js';
 import { ciftKanali } from './baglanti.js';
+import { sohbetiBaslat, sohbetiKapat, sohbetGorunur, sohbetOdada } from './sohbet.js';
 
 // Oda açıkken arka plandaki gökyüzü durdurulur, böylece tek oyun çizilir ve takılma olmaz
 const gokyuzu = baslatGokyuzu('oyun');
@@ -20,6 +21,8 @@ function ciz(html, ekranFonksiyonu) {
   bekleyici = null;
   sonEkran = ekranFonksiyonu;
   ekranAdi = '';
+  sohbetGorunur(false);
+  sohbetOdada(false);
   ekran.innerHTML = `
     <button class="dil-btn" id="dilBtn">${dil() === 'tr' ? 'EN' : 'TR'}</button>
     <div class="kart">${html}</div>
@@ -262,6 +265,8 @@ async function anaEkran(ciftId) {
     () => anaEkran(ciftId),
   );
   ekranAdi = 'ana';
+  sohbetiBaslat({ kanal, benimId, partnerAdi, ciftId });
+  sohbetGorunur(true);
 
   // Kullanıcının yazdığı isim innerHTML ile değil textContent ile eklenir (güvenlik)
   document.getElementById('bagliMetni').textContent = t('bagli', { ad: partnerAdi });
@@ -375,6 +380,7 @@ function anaMesajlar(tip, veri) {
 async function odaAc(oyun, tohum) {
   clearInterval(bekleyici);
   aktifOyun = { oyun, tohum };
+  sohbetOdada(true);
   ekranAdi = 'oda';
   sonEkran = null;
   ekran.innerHTML = `<button class="cik-btn" id="odaCikBtn">${t('odadanCik')}</button>`;
@@ -432,6 +438,7 @@ async function odadanCik(partnereHaberVer) {
 }
 
 async function cikisYap() {
+  sohbetiKapat();
   (await gokyuzuHazir).ciftYildizlariniTemizle();
   odaDurumu?.kapat();
   odaDurumu = null;
