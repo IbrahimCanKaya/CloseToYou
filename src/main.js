@@ -209,7 +209,6 @@ let yeniYildizId = null; // ana ekrana dönünce gelişi canlandırılacak yıld
 let yildizSozu = null; // yıldız kaydı sürüyorsa bitmesini beklemek için
 
 const OYUNLAR = [
-  { id: 'test', ad: 'oyunTest', hazir: true },
   { id: 'puzzle', ad: 'oyunPuzzle', hazir: true },
   { id: 'cizim', ad: 'oyunCizim', hazir: true },
 ];
