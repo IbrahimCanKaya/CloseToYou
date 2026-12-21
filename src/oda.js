@@ -7,15 +7,19 @@ const SAHNELER = {
   cizim: () => import('./oyunlar/cizim.js').then((m) => m.CizTahmin),
 };
 
-// ayarlar: { kanal, benimId, partnerId, partnerAdi, tohum, bitti(sureMs) }
+// ayarlar: { kanal, benimId, partnerId, partnerAdi, tohum, bitti(sureMs, ozet) }
 export async function odaBaslat(kapsayiciId, oyunId, ayarlar) {
   const Sahne = await SAHNELER[oyunId]();
+
+  // Ekran dik tutuluyorsa oyun dikey düzende (1080x1920) kurulur
+  let dikey = window.innerHeight > window.innerWidth;
+  ayarlar = { ...ayarlar, dikey };
 
   const oyun = new Phaser.Game({
     type: Phaser.AUTO,
     parent: kapsayiciId,
-    width: 1920,
-    height: 1080,
+    width: dikey ? 1080 : 1920,
+    height: dikey ? 1920 : 1080,
     transparent: true, // arkadaki gökyüzü görünsün
     scale: {
       mode: Phaser.Scale.FIT, // oyun alanının tamamı her ekranda görünür
@@ -25,8 +29,24 @@ export async function odaBaslat(kapsayiciId, oyunId, ayarlar) {
   // Sahne, Phaser hazır olduktan sonra eklenir; yoksa ayarlar sahneye ulaşmıyor
   oyun.events.once('ready', () => oyun.scene.add('oyun', Sahne, true, ayarlar));
 
+  // Ekran döndürülünce (dik <-> yatay) oyun boyutu ve düzeni değişir, oyun kaldığı yerden sürer
+  let zamanlayici;
+  const boyutDegisti = () => {
+    clearTimeout(zamanlayici);
+    zamanlayici = setTimeout(() => {
+      const yeniDikey = window.innerHeight > window.innerWidth;
+      if (yeniDikey === dikey) return;
+      dikey = yeniDikey;
+      oyun.scale.setGameSize(dikey ? 1080 : 1920, dikey ? 1920 : 1080);
+      oyun.scene.scenes[0]?.duzenDegisti?.(dikey);
+    }, 250);
+  };
+  window.addEventListener('resize', boyutDegisti);
+
   return {
     kapat() {
+      window.removeEventListener('resize', boyutDegisti);
+      clearTimeout(zamanlayici);
       const sahne = oyun.scene.scenes[0];
       sahne?.dinlemeyiBirak?.();
       sahne?.temizle?.(); // oyunun eklediği HTML parçalarını kaldır

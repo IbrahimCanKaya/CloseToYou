@@ -14,6 +14,8 @@ html,
 body {
   margin: 0;
   height: 100%;
+  overscroll-behavior: none; /* telefonda sayfanın esneyip kaymasını engelle */
+  -webkit-tap-highlight-color: transparent;
   background: var(--gece);
   overflow: hidden;
   font-family: 'Nunito', 'Segoe UI', sans-serif;
@@ -44,7 +46,8 @@ body {
   z-index: 2;
   pointer-events: none; /* boş alana tıklama alttaki oyuna geçsin */
   display: flex;
-  align-items: center;
+  /* Kartlar margin: auto ile ortalanır; ekrandan uzun olursa üstü kesilmez, kaydırılabilir */
+  align-items: flex-start;
   justify-content: center;
   padding: 20px;
   overflow-y: auto;
@@ -57,6 +60,7 @@ body {
 }
 
 .kart {
+  margin: auto;
   width: 100%;
   max-width: 380px;
   padding: 36px 28px;
@@ -301,16 +305,14 @@ button.metin-btn {
 
 /* Oyun sonu kartı: ekranın altında, kalbi kapatmasın */
 .kart.bitis {
-  align-self: flex-end;
-  margin-bottom: 6vh;
+  margin: auto auto 6vh;
   max-width: 340px;
   padding: 24px;
 }
 
 /* Ana ekranda kart aşağıda durur, üstte çiftin gökyüzü görünür */
 .kart.ana {
-  align-self: flex-end;
-  margin-bottom: 4vh;
+  margin: auto auto 4vh;
 }
 
 /* Çiz-Tahmin Et: kelime seçimi ve tahmin kutusu */
@@ -507,4 +509,99 @@ button.metin-btn {
   right: auto;
   bottom: auto;
   height: min(420px, calc(100vh - 100px));
+}
+
+/* Oyun alanında parmakla sürüklerken sayfa kaymasın, yakınlaşmasın, yazı seçilmesin */
+#oda,
+#oda canvas {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Dar ekranlarda (telefon) küçük ayarlar */
+@media (max-width: 480px) {
+  .kart {
+    padding: 28px 20px;
+  }
+
+  h1 {
+    font-size: 2rem;
+  }
+
+  .cik-btn {
+    padding: 8px 14px;
+    font-size: 0.85rem;
+  }
+
+  #sohbet.oda .sohbet-dugme {
+    left: 140px;
+  }
+}
+
+/* Kısa ekranlar (yan çevrilmiş telefon): kartlar sıkışık ve yatay düzende */
+@media (max-height: 500px) {
+  #ekran {
+    padding: 10px;
+  }
+
+  .kart {
+    max-width: 620px;
+    padding: 16px 22px;
+    gap: 8px;
+  }
+
+  .kart.ana {
+    margin: auto;
+  }
+
+  .kalp {
+    display: none;
+  }
+
+  h1 {
+    font-size: 1.8rem;
+  }
+
+  h2 {
+    font-size: 1.2rem;
+  }
+
+  .alt {
+    margin-bottom: 2px;
+  }
+
+  input,
+  button {
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+
+  /* Oyun düğmeleri yan yana */
+  .oyunlar {
+    flex-direction: row;
+    margin-top: 2px;
+  }
+
+  .oyun-kart {
+    font-size: 0.9rem;
+  }
+
+  .kart.bitis {
+    margin: auto 0 2vh auto;
+    max-width: 300px;
+  }
+
+  .sohbet-dugme {
+    right: 12px;
+    bottom: 12px;
+    width: 48px;
+    height: 48px;
+    font-size: 1.2rem;
+  }
+
+  .sohbet-panel {
+    bottom: 70px;
+    height: calc(100vh - 90px);
+  }
 }

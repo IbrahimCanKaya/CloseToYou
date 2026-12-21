@@ -8,9 +8,15 @@ import { kalpBirlesmesi, bekle } from '../efektler.js';
 const IZGARA = 4; // 4x4 = 16 parça
 const TAHTA = 800; // tahtanın kenar uzunluğu (piksel)
 const PARCA = TAHTA / IZGARA;
-const TAHTA_X = 140; // tahtanın sol üst köşesi
-const TAHTA_Y = 220;
 const MIKNATIS = 45; // doğru yere bu kadar yaklaşınca parça yerine oturur
+
+// İki düzen var: yatay (1920x1080, parçalar tahtanın sağında) ve
+// dikey (1080x1920, parçalar tahtanın altında).
+// Partnere giden konumlar her zaman YATAY düzenin koordinatlarıyla gönderilir;
+// dikey ekrandaki oyuncu bunları kendi düzenine çevirir. Böylece biri telefonda dik,
+// diğeri bilgisayarda oynasa da parçalar iki tarafta aynı yerde durur.
+const YATAY = { tahtaX: 140, tahtaY: 220, tepsi: { x0: 1000, y0: 200, x1: 1900, y1: 1060 } };
+const DIKEY = { tahtaX: 140, tahtaY: 230, tepsi: { x0: 40, y0: 1070, x1: 1040, y1: 1900 } };
 
 // Mesajlar:
 //  p_tut     {i}       partner parçayı tuttu
@@ -28,10 +34,44 @@ export class Puzzle extends Phaser.Scene {
     this.partnerId = ayarlar.partnerId;
     this.tohum = String(ayarlar.tohum);
     this.bittiBildir = ayarlar.bitti;
+    this.dikey = !!ayarlar.dikey;
+    this.L = this.dikey ? DIKEY : YATAY;
+  }
+
+  // Yatay (ortak) koordinattan bu ekranın düzenine
+  yerel({ x, y }) {
+    if (!this.dikey) return { x, y };
+    const a = YATAY.tepsi;
+    if (x >= a.x0) {
+      const b = DIKEY.tepsi;
+      return {
+        x: b.x0 + ((x - a.x0) / (a.x1 - a.x0)) * (b.x1 - b.x0),
+        y: b.y0 + ((y - a.y0) / (a.y1 - a.y0)) * (b.y1 - b.y0),
+      };
+    }
+    return { x: x - YATAY.tahtaX + DIKEY.tahtaX, y: y - YATAY.tahtaY + DIKEY.tahtaY };
+  }
+
+  // Bu ekranın düzeninden yatay (ortak) koordinata
+  ortak({ x, y }) {
+    if (!this.dikey) return { x: Math.round(x), y: Math.round(y) };
+    const b = DIKEY.tepsi;
+    let sonuc;
+    if (y >= b.y0 - 20) {
+      const a = YATAY.tepsi;
+      sonuc = {
+        x: a.x0 + ((x - b.x0) / (b.x1 - b.x0)) * (a.x1 - a.x0),
+        y: a.y0 + ((y - b.y0) / (b.y1 - b.y0)) * (a.y1 - a.y0),
+      };
+    } else {
+      sonuc = { x: x - DIKEY.tahtaX + YATAY.tahtaX, y: y - DIKEY.tahtaY + YATAY.tahtaY };
+    }
+    return { x: Math.round(sonuc.x), y: Math.round(sonuc.y) };
   }
 
   create() {
     const { width } = this.scale;
+    const L = this.L;
     this.sonGonderim = {};
     this.yerlesen = 0;
     this.bitti = false;
@@ -42,42 +82,16 @@ export class Puzzle extends Phaser.Scene {
     const resim = puzzleResmiCiz(TAHTA, rastgele);
     const harita = kenarHaritasi(IZGARA, rastgele);
 
-    this.add
-      .text(width / 2, 110, t('puzzleBaslik'), {
-        fontFamily: 'Nunito, Segoe UI, sans-serif',
-        fontSize: '52px',
-        fontStyle: 'bold',
-        color: '#fff4e6',
-      })
-      .setOrigin(0.5);
-
-    // Sağ üstte resmin küçük önizlemesi (yapboz kutusunun üstündeki resim gibi)
+    // Önizleme dokusu (sabit nesneler ve düzen değişince yeniden çizilir)
     if (this.textures.exists('puzzleOnizleme')) this.textures.remove('puzzleOnizleme');
     this.textures.addCanvas('puzzleOnizleme', resim);
-    this.add.image(width - 110, 115, 'puzzleOnizleme').setDisplaySize(150, 150);
-    this.add
-      .graphics()
-      .lineStyle(3, RENK.krem, 0.6)
-      .strokeRoundedRect(width - 185, 40, 150, 150, 6);
+    this.sabitleriCiz();
 
-    this.sureYazisi = this.add
-      .text(width - 220, 115, '00:00', {
-        fontFamily: 'Nunito, Segoe UI, sans-serif',
-        fontSize: '40px',
-        color: '#c8b6e2',
-      })
-      .setOrigin(1, 0.5);
-
-    // Tahta: hafif bir zemin ve çerçeve
-    const g = this.add.graphics();
-    g.fillStyle(RENK.krem, 0.06).fillRoundedRect(TAHTA_X - 12, TAHTA_Y - 12, TAHTA + 24, TAHTA + 24, 20);
-    g.lineStyle(3, RENK.lavanta, 0.4).strokeRoundedRect(TAHTA_X - 12, TAHTA_Y - 12, TAHTA + 24, TAHTA + 24, 20);
-
-    // Parçaları oluştur ve sağ tarafa karışık diz
+    // Parçaların karışık başlangıç yerleri (ortak = yatay düzen koordinatı)
     const yuvalar = [];
     for (let s = 0; s < IZGARA; s++) {
       for (let k = 0; k < IZGARA; k++) {
-        yuvalar.push({ x: 1080 + k * 205 + PARCA / 2, y: TAHTA_Y + s * 205 + PARCA / 2 });
+        yuvalar.push({ x: 1080 + k * 205 + PARCA / 2, y: YATAY.tahtaY + s * 205 + PARCA / 2 });
       }
     }
     rastgele.shuffle(yuvalar);
@@ -91,10 +105,13 @@ export class Puzzle extends Phaser.Scene {
       this.textures.addCanvas(ad, parcaTuvali(resim, satir, sutun, PARCA, IZGARA, harita));
 
       const yuva = yuvalar[i];
-      const p = this.add.image(yuva.x + rastgele.between(-12, 12), yuva.y + rastgele.between(-12, 12), ad);
+      const bas = this.yerel({ x: yuva.x + rastgele.between(-12, 12), y: yuva.y + rastgele.between(-12, 12) });
+      const p = this.add.image(bas.x, bas.y, ad);
       p.no = i;
-      p.hedefX = TAHTA_X + sutun * PARCA + PARCA / 2;
-      p.hedefY = TAHTA_Y + satir * PARCA + PARCA / 2;
+      p.satir = satir;
+      p.sutun = sutun;
+      p.hedefX = L.tahtaX + sutun * PARCA + PARCA / 2;
+      p.hedefY = L.tahtaY + satir * PARCA + PARCA / 2;
       p.sahip = null; // null | 'ben' | 'partner'
       p.yerinde = false;
       // pixelPerfect: sadece parçanın görünen kısmına tıklanınca tutulur (çıkıntılar dahil)
@@ -110,6 +127,69 @@ export class Puzzle extends Phaser.Scene {
     this.dinlemeyiBirak = this.kanal.dinle((tip, veri) => this.mesajAl(tip, veri));
   }
 
+  // Düzene bağlı sabit nesneler: başlık, önizleme, süre ve tahta çerçevesi
+  sabitleriCiz() {
+    const { width } = this.scale;
+    const L = this.L;
+    (this.sabitler || []).forEach((n) => n.destroy());
+    this.sabitler = [];
+    const ekle = (n) => {
+      this.sabitler.push(n);
+      return n;
+    };
+
+    // Dikey ekranda sol üst köşe "Odadan çık" ve sohbet düğmelerine ayrılmış; başlık gösterilmez
+    if (!this.dikey) {
+      ekle(
+        this.add.text(width / 2, 110, t('puzzleBaslik'), {
+          fontFamily: 'Nunito, Segoe UI, sans-serif',
+          fontSize: '52px',
+          fontStyle: 'bold',
+          color: '#fff4e6',
+        }),
+      ).setOrigin(0.5);
+    }
+
+    // Sağ üstte resmin küçük önizlemesi (yapboz kutusunun üstündeki resim gibi)
+    const onizY = this.dikey ? 110 : 115;
+    ekle(this.add.image(width - 110, onizY, 'puzzleOnizleme')).setDisplaySize(150, 150);
+    ekle(this.add.graphics())
+      .lineStyle(3, RENK.krem, 0.6)
+      .strokeRoundedRect(width - 185, onizY - 75, 150, 150, 6);
+
+    this.sureYazisi = ekle(
+      this.add.text(width - 220, onizY, '00:00', {
+        fontFamily: 'Nunito, Segoe UI, sans-serif',
+        fontSize: this.dikey ? '48px' : '40px',
+        color: '#c8b6e2',
+      }),
+    ).setOrigin(1, 0.5);
+
+    // Tahta: hafif bir zemin ve çerçeve
+    const g = ekle(this.add.graphics()).setDepth(-1);
+    g.fillStyle(RENK.krem, 0.06).fillRoundedRect(L.tahtaX - 12, L.tahtaY - 12, TAHTA + 24, TAHTA + 24, 20);
+    g.lineStyle(3, RENK.lavanta, 0.4).strokeRoundedRect(L.tahtaX - 12, L.tahtaY - 12, TAHTA + 24, TAHTA + 24, 20);
+  }
+
+  // Ekran döndürülünce oyun yeni düzene geçer; parçalar ortak konumları korunarak taşınır
+  duzenDegisti(dikey) {
+    const konumlar = this.parcalar.map((p) => (p.yerinde || p.sahip === 'partner' ? null : this.ortak(p)));
+    this.dikey = dikey;
+    this.L = dikey ? DIKEY : YATAY;
+    this.sabitleriCiz();
+    this.parcalar.forEach((p, i) => {
+      p.hedefX = this.L.tahtaX + p.sutun * PARCA + PARCA / 2;
+      p.hedefY = this.L.tahtaY + p.satir * PARCA + PARCA / 2;
+      this.tweens.killTweensOf(p);
+      if (p.yerinde) p.setPosition(p.hedefX, p.hedefY).setScale(1);
+      else if (konumlar[i]) {
+        const y = this.yerel(konumlar[i]);
+        p.setPosition(y.x, y.y);
+      }
+    });
+    this.partnerImlec.setAlpha(0);
+  }
+
   // -------------------------------------------------------
   // Benim hareketlerim
   // -------------------------------------------------------
@@ -117,7 +197,7 @@ export class Puzzle extends Phaser.Scene {
     this.input.on('pointermove', (ptr) => {
       // Parça taşırken imleç ayrıca gönderilmez (mesaj sınırını korumak için)
       if (this.parcalar.some((p) => p.sahip === 'ben')) return;
-      this.sinirliGonder('imlec', 'imlec', { x: Math.round(ptr.worldX), y: Math.round(ptr.worldY) });
+      this.sinirliGonder('imlec', 'imlec', this.ortak({ x: ptr.worldX, y: ptr.worldY }));
     });
 
     this.input.on('dragstart', (_ptr, p) => {
@@ -129,8 +209,11 @@ export class Puzzle extends Phaser.Scene {
 
     this.input.on('drag', (_ptr, p, x, y) => {
       if (p.sahip !== 'ben') return;
+      // Parça ekranın dışına kaçmasın
+      x = Phaser.Math.Clamp(x, 60, this.scale.width - 60);
+      y = Phaser.Math.Clamp(y, 60, this.scale.height - 60);
       p.setPosition(x, y);
-      this.sinirliGonder(`p${p.no}`, 'p_tasi', { i: p.no, x: Math.round(x), y: Math.round(y) });
+      this.sinirliGonder(`p${p.no}`, 'p_tasi', { i: p.no, ...this.ortak({ x, y }) });
     });
 
     this.input.on('dragend', (_ptr, p) => {
@@ -142,7 +225,7 @@ export class Puzzle extends Phaser.Scene {
         this.yerlestir(p);
         this.kanal.gonder('p_yerlesti', { i: p.no });
       } else {
-        this.kanal.gonder('p_birak', { i: p.no, x: Math.round(p.x), y: Math.round(p.y) });
+        this.kanal.gonder('p_birak', { i: p.no, ...this.ortak(p) });
       }
     });
   }
@@ -153,7 +236,7 @@ export class Puzzle extends Phaser.Scene {
   mesajAl(tip, veri) {
     if (tip === 'imlec') {
       this.partnerImlec.setAlpha(1);
-      this.yumusakTasi(this.partnerImlec, veri);
+      this.yumusakTasi(this.partnerImlec, this.yerel(veri));
       return;
     }
 
@@ -166,12 +249,12 @@ export class Puzzle extends Phaser.Scene {
       p.sahip = 'partner';
       p.setScale(1).setDepth(400).setTint(RENK.mavi).setAlpha(0.85);
     } else if (tip === 'p_tasi' && p.sahip === 'partner') {
-      this.yumusakTasi(p, veri);
+      this.yumusakTasi(p, this.yerel(veri));
       this.partnerImlec.setAlpha(0);
     } else if (tip === 'p_birak' && p.sahip === 'partner') {
       p.sahip = null;
       p.clearTint().setAlpha(1).setDepth(this.siradakiDerinlik());
-      this.yumusakTasi(p, veri);
+      this.yumusakTasi(p, this.yerel(veri));
     } else if (tip === 'p_yerlesti') {
       p.sahip = null;
       p.clearTint().setAlpha(1);
@@ -203,7 +286,7 @@ export class Puzzle extends Phaser.Scene {
 
   // Aynı türden mesajı saniyede en fazla 10 kez gönder
   sinirliGonder(anahtar, tip, veri) {
-    const simdi = this.time.now;
+    const simdi = Date.now();
     if (simdi - (this.sonGonderim[anahtar] || 0) < 100) return;
     this.sonGonderim[anahtar] = simdi;
     this.kanal.gonder(tip, veri);

@@ -10,6 +10,7 @@ export class TestOda extends Phaser.Scene {
   }
 
   init(ayarlar) {
+    this.ayarlar = ayarlar;
     this.kanal = ayarlar.kanal;
     this.baslik = t('testBaslik');
   }
@@ -68,6 +69,12 @@ export class TestOda extends Phaser.Scene {
         this.yumusakTasi(this.yildiz, veri);
       }
     });
+  }
+
+  // Ekran döndürülünce test odası yeni boyutla baştan kurulur
+  duzenDegisti() {
+    this.dinlemeyiBirak?.();
+    this.scene.restart(this.ayarlar);
   }
 
   // Aynı türden mesajı saniyede en fazla 10 kez gönder (ücretsiz plan limiti için)

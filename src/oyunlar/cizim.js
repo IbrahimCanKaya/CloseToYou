@@ -21,19 +21,34 @@ function puanHesapla(gecen) {
   };
 }
 
-const TUVAL_X = 100; // çizim alanının sol üst köşesi
-const TUVAL_Y = 200;
+// Tuvalin iç çözünürlüğü. Çizgiler bu koordinatlarla gönderilir, ekran düzeninden bağımsızdır.
 const TUVAL_G = 1200;
 const TUVAL_Y_ = 800;
 const ZEMIN = '#fff4e6';
 
 const RENKLER = ['#2b2d42', '#e0607e', '#4f86c6', '#5e9c76', '#e8b04b', ZEMIN]; // sonuncusu silgi
 const KALINLIKLAR = [6, 18];
-const PANEL_X = 1600; // sağ panelin ortası
 
+// Yatay ekran (1920x1080): tuval solda, bilgiler sağ panelde
+const YATAY = {
+  tuvalX: 100, tuvalY: 200, olcek: 1, baslik: true, yazi: 1,
+  tur: [1600, 230], rol: [1600, 290], kelime: [1600, 380], kelimeGenislik: 460,
+  sure: [1600, 480], puan: [1600, 580], tahmin: [1600, 730], tahminSatir: 6,
+  renkler: [1410, 870, 76], kalin: [1410, 960, 90], temizle: [1730, 960], sonuc: 175,
+};
+// Dikey ekran (1080x1920): bilgiler üstte, tuval ortada, araçlar altında
+const DIKEY = {
+  tuvalX: 30, tuvalY: 400, olcek: 1020 / 1200, baslik: false, yazi: 1.4,
+  tur: [540, 200], rol: [540, 265], kelime: [540, 345], kelimeGenislik: 1000,
+  sure: [950, 105], puan: [540, 1390], tahmin: [540, 1510], tahminSatir: 3,
+  renkler: [265, 1160, 110], kalin: [265, 1275, 115], temizle: [790, 1275], sonuc: 200,
+};
+
+// Dikey ekranda oyun telefona göre daha çok küçüldüğü için yazılar büyütülür
+let yaziCarpani = 1;
 const yaziStili = (boyut, renk = '#fff4e6', kalin = false) => ({
   fontFamily: 'Nunito, Segoe UI, sans-serif',
-  fontSize: `${boyut}px`,
+  fontSize: `${Math.round(boyut * yaziCarpani)}px`,
   fontStyle: kalin ? 'bold' : 'normal',
   color: renk,
   align: 'center',
@@ -58,6 +73,8 @@ export class CizTahmin extends Phaser.Scene {
     this.partnerAdi = a.partnerAdi || '?';
     this.tohum = String(a.tohum);
     this.bittiBildir = a.bitti;
+    this.dikey = !!a.dikey;
+    this.D = this.dikey ? DIKEY : YATAY;
   }
 
   create() {
@@ -76,31 +93,41 @@ export class CizTahmin extends Phaser.Scene {
     const r = new Phaser.Math.RandomDataGenerator([this.tohum]);
     this.karisik = r.shuffle([...KELIMELER]);
 
-    this.add.text(width / 2, 110, t('oyunCizim'), yaziStili(52, '#fff4e6', true)).setOrigin(0.5);
+    const D = this.D;
+    yaziCarpani = D.yazi;
+    this.baslikYazi = this.add
+      .text(width / 2, 110, t('oyunCizim'), yaziStili(52, '#fff4e6', true))
+      .setOrigin(0.5)
+      .setVisible(D.baslik);
+    const tg = TUVAL_G * D.olcek; // tuvalin ekrandaki boyu
+    const ty = TUVAL_Y_ * D.olcek;
 
     // Çizim tuvali (HTML canvas dokusu)
-    const g = this.add.graphics();
-    g.fillStyle(0xfff4e6, 1).fillRoundedRect(TUVAL_X - 8, TUVAL_Y - 8, TUVAL_G + 16, TUVAL_Y_ + 16, 24);
+    this.zemin = this.add.graphics();
+    this.zemin.fillStyle(0xfff4e6, 1).fillRoundedRect(D.tuvalX - 8, D.tuvalY - 8, tg + 16, ty + 16, 24);
     if (this.textures.exists('cizimTuvali')) this.textures.remove('cizimTuvali');
     this.doku = this.textures.createCanvas('cizimTuvali', TUVAL_G, TUVAL_Y_);
     this.ctx = this.doku.context;
     this.ctx.lineCap = 'round';
     this.ctx.lineJoin = 'round';
     this.tuvalTemizle(false);
-    this.tuval = this.add.image(TUVAL_X + TUVAL_G / 2, TUVAL_Y + TUVAL_Y_ / 2, 'cizimTuvali').setInteractive();
+    this.tuval = this.add
+      .image(D.tuvalX + tg / 2, D.tuvalY + ty / 2, 'cizimTuvali')
+      .setDisplaySize(tg, ty)
+      .setInteractive();
 
     // Sağ panel
-    this.turYazi = this.add.text(PANEL_X, 230, '', yaziStili(34, '#c8b6e2')).setOrigin(0.5);
-    this.rolYazi = this.add.text(PANEL_X, 290, '', yaziStili(36, '#fff4e6', true)).setOrigin(0.5);
+    this.turYazi = this.add.text(...D.tur, '', yaziStili(34, '#c8b6e2')).setOrigin(0.5);
+    this.rolYazi = this.add.text(...D.rol, '', yaziStili(36, '#fff4e6', true)).setOrigin(0.5);
     this.kelimeYazi = this.add
-      .text(PANEL_X, 380, '', { ...yaziStili(54, '#f4c2d7', true), wordWrap: { width: 460 } })
+      .text(...D.kelime, '', { ...yaziStili(54, '#f4c2d7', true), wordWrap: { width: D.kelimeGenislik } })
       .setOrigin(0.5);
-    this.sureYazi = this.add.text(PANEL_X, 480, '', yaziStili(64, '#bde0fe', true)).setOrigin(0.5);
+    this.sureYazi = this.add.text(...D.sure, '', yaziStili(64, '#bde0fe', true)).setOrigin(0.5);
     this.puanYazi = this.add
-      .text(PANEL_X, 580, '', { ...yaziStili(32, '#c8b6e2'), lineSpacing: 6 })
+      .text(...D.puan, '', { ...yaziStili(32, '#c8b6e2'), lineSpacing: 6 })
       .setOrigin(0.5);
     this.tahminYazi = this.add
-      .text(PANEL_X, 730, '', { ...yaziStili(28, '#fff4e6'), lineSpacing: 8 })
+      .text(...D.tahmin, '', { ...yaziStili(28, '#fff4e6'), lineSpacing: 8 })
       .setOrigin(0.5, 0);
 
     this.araclariOlustur();
@@ -163,7 +190,7 @@ export class CizTahmin extends Phaser.Scene {
     } else {
       this.dom.innerHTML = '';
       this.kelimeYazi.setText(t('kelimeSeciyor', { ad: this.partnerAdi }));
-      this.kelimeYazi.setFontSize(36);
+      this.kelimeBoyutu(36);
       // Partner seçimini bizden önce yaptıysa bekletilen mesajı kullan
       if (this.bekleyenSecim[tur] !== undefined) this.cizimBaslat(this.bekleyenSecim[tur]);
     }
@@ -196,11 +223,11 @@ export class CizTahmin extends Phaser.Scene {
 
     if (this.benCizerim) {
       this.dom.innerHTML = '';
-      this.kelimeYazi.setFontSize(54).setText(kelime);
+      this.kelimeBoyutu(54).setText(kelime);
       this.araclar.setVisible(true);
     } else {
       // Tahmin eden harf sayısını görür: "_ _ _ _"
-      this.kelimeYazi.setFontSize(54).setText(kelime.replace(/\S/g, '_').split('').join(' '));
+      this.kelimeBoyutu(54).setText(kelime.replace(/\S/g, '_').split('').join(' '));
       this.tahminKutusu();
     }
   }
@@ -224,18 +251,56 @@ export class CizTahmin extends Phaser.Scene {
     };
   }
 
+  kelimeBoyutu(boyut) {
+    this.kelimeBoyut = boyut;
+    return this.kelimeYazi.setFontSize(Math.round(boyut * yaziCarpani));
+  }
+
+  // Ekran döndürülünce her şey yeni düzene taşınır. Çizim kaybolmaz, çünkü tuvalin
+  // kendisi değişmiyor; sadece ekrandaki yeri ve boyu değişiyor.
+  duzenDegisti(dikey) {
+    this.dikey = dikey;
+    this.D = dikey ? DIKEY : YATAY;
+    const D = this.D;
+    yaziCarpani = D.yazi;
+    const tg = TUVAL_G * D.olcek;
+    const ty = TUVAL_Y_ * D.olcek;
+
+    this.baslikYazi.setPosition(this.scale.width / 2, 110).setVisible(D.baslik);
+    this.zemin.clear().fillStyle(0xfff4e6, 1).fillRoundedRect(D.tuvalX - 8, D.tuvalY - 8, tg + 16, ty + 16, 24);
+    this.tuval.setPosition(D.tuvalX + tg / 2, D.tuvalY + ty / 2).setDisplaySize(tg, ty);
+
+    const yerlestir = (yazi, konum, boyut) => yazi.setPosition(...konum).setFontSize(Math.round(boyut * yaziCarpani));
+    yerlestir(this.turYazi, D.tur, 34);
+    yerlestir(this.rolYazi, D.rol, 36);
+    yerlestir(this.sureYazi, D.sure, 64);
+    yerlestir(this.puanYazi, D.puan, 32);
+    yerlestir(this.tahminYazi, D.tahmin, 28);
+    this.kelimeYazi.setPosition(...D.kelime).setWordWrapWidth(D.kelimeGenislik);
+    this.kelimeBoyutu(this.kelimeBoyut || 54);
+    this.tahminYazi.setText(this.tahminListesi.slice(-D.tahminSatir).join('\n'));
+
+    const araclarGorunur = this.araclar.visible;
+    this.araclar.destroy();
+    this.araclariOlustur();
+    this.araclar.setVisible(araclarGorunur);
+
+    this.sonucYazi?.setPosition(this.tuval.x, this.tuval.y).setFontSize(Math.round(46 * yaziCarpani));
+    this.formuYerlestir();
+  }
+
   // Geniş ekranda tahmin kutusu sağ panele, puanın altına oturur.
   // Dar ekranda (telefon) CSS ile ekranın altında kalır.
   formuYerlestir() {
     const form = this.dom?.querySelector('.tahmin-form');
     if (!form) return;
-    if (window.innerWidth < 700) {
+    if (this.dikey || window.innerWidth < 700) {
       form.removeAttribute('style');
       return;
     }
     const k = this.game.canvas.getBoundingClientRect();
     const olcek = k.width / this.scale.width;
-    form.style.left = `${k.left + (PANEL_X - 250) * olcek}px`;
+    form.style.left = `${k.left + (this.D.puan[0] - 250) * olcek}px`;
     form.style.top = `${k.top + 600 * olcek}px`;
     form.style.width = `${500 * olcek}px`;
     form.style.bottom = 'auto';
@@ -256,7 +321,7 @@ export class CizTahmin extends Phaser.Scene {
 
   tahminEkle(metin) {
     this.tahminListesi.push(metin.slice(0, 30));
-    this.tahminYazi.setText(this.tahminListesi.slice(-6).join('\n'));
+    this.tahminYazi.setText(this.tahminListesi.slice(-this.D.tahminSatir).join('\n'));
   }
 
   kalanSaniye() {
@@ -304,7 +369,7 @@ export class CizTahmin extends Phaser.Scene {
     this.puanlariGoster();
 
     this.sonucYazi = this.add
-      .text(TUVAL_X + TUVAL_G / 2, TUVAL_Y + TUVAL_Y_ / 2, satirlar.join('\n'), {
+      .text(this.tuval.x, this.tuval.y, satirlar.join('\n'), {
         ...yaziStili(46, '#2b2d42', true),
         backgroundColor: bulundu ? '#cdeccf' : '#f4c2d7',
         padding: { x: 44, y: 28 },
@@ -329,7 +394,7 @@ export class CizTahmin extends Phaser.Scene {
     const o = this.puanlar[this.partnerId];
     const sonuc = ben === o ? t('berabere') : ben > o ? t('kazandin') : t('kazanan', { ad: this.partnerAdi });
     this.add
-      .text(this.scale.width / 2, 175, sonuc, yaziStili(50, '#f4c2d7', true))
+      .text(this.scale.width / 2, this.D.sonuc, sonuc, yaziStili(50, '#f4c2d7', true))
       .setOrigin(0.5)
       .setDepth(4000);
     const ozet = `${t('sen')}: ${ben} · ${this.partnerAdi}: ${o}`;
@@ -390,8 +455,8 @@ export class CizTahmin extends Phaser.Scene {
   // -------------------------------------------------------
   cizimGirdisi() {
     const tuvalKonumu = (p) => ({
-      x: Math.round(Phaser.Math.Clamp(p.worldX - TUVAL_X, 0, TUVAL_G)),
-      y: Math.round(Phaser.Math.Clamp(p.worldY - TUVAL_Y, 0, TUVAL_Y_)),
+      x: Math.round(Phaser.Math.Clamp((p.worldX - this.D.tuvalX) / this.D.olcek, 0, TUVAL_G)),
+      y: Math.round(Phaser.Math.Clamp((p.worldY - this.D.tuvalY) / this.D.olcek, 0, TUVAL_Y_)),
     });
 
     this.tuval.on('pointerdown', (p) => {
@@ -469,11 +534,12 @@ export class CizTahmin extends Phaser.Scene {
     const halkalar = [];
 
     RENKLER.forEach((renk, i) => {
-      const x = PANEL_X - 190 + i * 76;
-      const y = 870;
+      const [x0, y, adim] = this.D.renkler;
+      const x = x0 + i * adim;
       const renkSayi = Phaser.Display.Color.HexStringToColor(renk).color;
-      const halka = this.add.circle(x, y, 32).setStrokeStyle(5, 0xf4c2d7).setVisible(i === 0);
-      const daire = this.add.circle(x, y, 24, renkSayi).setStrokeStyle(2, 0xc8b6e2, 0.6);
+      const r = yaziCarpani; // dikey ekranda düğmeler de büyür
+      const halka = this.add.circle(x, y, 32 * r).setStrokeStyle(5, 0xf4c2d7).setVisible(i === this.renk);
+      const daire = this.add.circle(x, y, 24 * r, renkSayi).setStrokeStyle(2, 0xc8b6e2, 0.6);
       daire.setInteractive({ useHandCursor: true }).on('pointerdown', () => {
         this.renk = i;
         halkalar.forEach((h, j) => h.setVisible(j === i));
@@ -488,11 +554,12 @@ export class CizTahmin extends Phaser.Scene {
 
     const kalinHalkalar = [];
     KALINLIKLAR.forEach((k, i) => {
-      const x = PANEL_X - 190 + i * 90;
-      const y = 960;
-      const halka = this.add.circle(x, y, 34).setStrokeStyle(5, 0xf4c2d7).setVisible(i === 0);
-      const daire = this.add.circle(x, y, 30, 0xfff4e6, 0.15).setStrokeStyle(2, 0xc8b6e2, 0.6);
-      const nokta = this.add.circle(x, y, k / 1.5, 0xfff4e6);
+      const [x0, y, adim] = this.D.kalin;
+      const x = x0 + i * adim;
+      const r = yaziCarpani;
+      const halka = this.add.circle(x, y, 34 * r).setStrokeStyle(5, 0xf4c2d7).setVisible(i === this.kalin);
+      const daire = this.add.circle(x, y, 30 * r, 0xfff4e6, 0.15).setStrokeStyle(2, 0xc8b6e2, 0.6);
+      const nokta = this.add.circle(x, y, (k / 1.5) * r, 0xfff4e6);
       daire.setInteractive({ useHandCursor: true }).on('pointerdown', () => {
         this.kalin = i;
         kalinHalkalar.forEach((h, j) => h.setVisible(j === i));
@@ -502,7 +569,7 @@ export class CizTahmin extends Phaser.Scene {
     });
 
     const temizle = this.add
-      .text(PANEL_X + 130, 960, t('temizle'), {
+      .text(...this.D.temizle, t('temizle'), {
         ...yaziStili(30, '#2b2d42', true),
         backgroundColor: '#f4c2d7',
         padding: { x: 24, y: 12 },
