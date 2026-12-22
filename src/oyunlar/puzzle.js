@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { RENK } from '../gokyuzu.js';
 import { t } from '../dil.js';
 import { puzzleResmiCiz } from './resim.js';
+import { fotografYukle } from './fotograf.js';
 import { kenarHaritasi, parcaTuvali } from './parca.js';
 import { kalpBirlesmesi, bekle } from '../efektler.js';
 
@@ -23,6 +24,7 @@ const DIKEY = { tahtaX: 140, tahtaY: 230, tepsi: { x0: 40, y0: 1070, x1: 1040, y
 //  p_tasi    {i,x,y}   partner parçayı taşıyor
 //  p_birak   {i,x,y}   partner parçayı bıraktı
 //  p_yerlesti {i}      parça doğru yerine oturdu
+//  p_resim   {ok,cevap} fotoğraf bende yüklendi mi? (iki tarafta da yüklendiyse fotoğraf kullanılır)
 export class Puzzle extends Phaser.Scene {
   constructor() {
     super('Puzzle');
@@ -33,9 +35,22 @@ export class Puzzle extends Phaser.Scene {
     this.benimId = ayarlar.benimId;
     this.partnerId = ayarlar.partnerId;
     this.tohum = String(ayarlar.tohum);
+    this.fotoUrl = ayarlar.fotoUrl || null; // albümden seçilen fotoğraf
     this.bittiBildir = ayarlar.bitti;
     this.dikey = !!ayarlar.dikey;
     this.L = this.dikey ? DIKEY : YATAY;
+
+    // Fotoğraf yüklenirken de partnerin mesajlarını kaçırmamak için hemen dinlemeye başla
+    this.benimResim = null; // null: henüz bilinmiyor, true/false: fotoğraf yüklendi mi
+    this.partnerResim = null;
+    this.kuruldu = false;
+    this.kapandi = false;
+    const birak = this.kanal.dinle((tip, veri) => this.mesajAl(tip, veri));
+    this.dinlemeyiBirak = () => {
+      this.kapandi = true;
+      clearTimeout(this.resimBekleme);
+      birak();
+    };
   }
 
   // Yatay (ortak) koordinattan bu ekranın düzenine
@@ -70,16 +85,53 @@ export class Puzzle extends Phaser.Scene {
   }
 
   create() {
-    const { width } = this.scale;
-    const L = this.L;
     this.sonGonderim = {};
     this.yerlesen = 0;
     this.bitti = false;
+
+    this.yukleniyor = this.add
+      .text(this.scale.width / 2, this.scale.height / 2, t('resimHazirlaniyor'), {
+        fontFamily: 'Nunito, Segoe UI, sans-serif',
+        fontSize: '48px',
+        color: '#c8b6e2',
+      })
+      .setOrigin(0.5);
+    this.tweens.add({ targets: this.yukleniyor, alpha: 0.4, duration: 700, yoyo: true, repeat: -1 });
+
+    fotografYukle(this.tohum, TAHTA, this.fotoUrl).then((foto) => {
+      if (this.kapandi) return;
+      this.foto = foto;
+      this.benimResim = !!foto;
+      this.kanal.gonder('p_resim', { ok: this.benimResim });
+      this.kararVer();
+    });
+
+    // Partnerden hiç cevap gelmezse kodla çizilen resimle başla
+    this.resimBekleme = setTimeout(() => {
+      if (this.kuruldu || this.kapandi) return;
+      if (this.benimResim === null) this.benimResim = false;
+      if (this.partnerResim === null) this.partnerResim = false;
+      this.kararVer();
+    }, 15000);
+  }
+
+  // İki tarafın fotoğraf durumu belli olunca oyunu kur
+  kararVer() {
+    if (this.kuruldu || this.kapandi || this.benimResim === null || this.partnerResim === null) return;
+    this.kuruldu = true;
+    clearTimeout(this.resimBekleme);
+    this.yukleniyor.destroy();
+    this.kur(this.benimResim && this.partnerResim ? this.foto : null);
+  }
+
+  kur(foto) {
+    const L = this.L;
     this.baslangic = Date.now();
 
-    // İki tarafta da aynı tohum kullanıldığı için resim ve dağılım birebir aynı olur
+    // İki tarafta da aynı tohum kullanıldığı için resim ve dağılım birebir aynı olur.
+    // Fotoğraf iki tarafta da yüklenemediyse ikisi de aynı çizim resme geçer.
     const rastgele = new Phaser.Math.RandomDataGenerator([this.tohum]);
-    const resim = puzzleResmiCiz(TAHTA, rastgele);
+    const resim = foto || puzzleResmiCiz(TAHTA, rastgele);
     const harita = kenarHaritasi(IZGARA, rastgele);
 
     // Önizleme dokusu (sabit nesneler ve düzen değişince yeniden çizilir)
@@ -124,7 +176,6 @@ export class Puzzle extends Phaser.Scene {
     this.partnerImlec.setAlpha(0).setDepth(1000);
 
     this.surukleme();
-    this.dinlemeyiBirak = this.kanal.dinle((tip, veri) => this.mesajAl(tip, veri));
   }
 
   // Düzene bağlı sabit nesneler: başlık, önizleme, süre ve tahta çerçevesi
@@ -173,6 +224,13 @@ export class Puzzle extends Phaser.Scene {
 
   // Ekran döndürülünce oyun yeni düzene geçer; parçalar ortak konumları korunarak taşınır
   duzenDegisti(dikey) {
+    if (!this.kuruldu) {
+      // Resim yüklenirken döndürüldüyse: sadece düzeni değiştir, yazıyı ortala
+      this.dikey = dikey;
+      this.L = dikey ? DIKEY : YATAY;
+      this.yukleniyor?.setPosition(this.scale.width / 2, this.scale.height / 2);
+      return;
+    }
     const konumlar = this.parcalar.map((p) => (p.yerinde || p.sahip === 'partner' ? null : this.ortak(p)));
     this.dikey = dikey;
     this.L = dikey ? DIKEY : YATAY;
@@ -234,6 +292,17 @@ export class Puzzle extends Phaser.Scene {
   // Partnerin hareketleri
   // -------------------------------------------------------
   mesajAl(tip, veri) {
+    if (tip === 'p_resim') {
+      this.partnerResim = !!veri.ok;
+      // Partner bizim durumumuzu kaçırmış olabilir: cevap olarak bir kez daha gönder
+      if (this.benimResim !== null && !veri.cevap) {
+        this.kanal.gonder('p_resim', { ok: this.benimResim, cevap: true });
+      }
+      this.kararVer();
+      return;
+    }
+    if (!this.kuruldu) return;
+
     if (tip === 'imlec') {
       this.partnerImlec.setAlpha(1);
       this.yumusakTasi(this.partnerImlec, this.yerel(veri));
@@ -298,7 +367,7 @@ export class Puzzle extends Phaser.Scene {
   }
 
   update() {
-    if (this.bitti) return;
+    if (this.bitti || !this.kuruldu) return;
     const sn = Math.floor((Date.now() - this.baslangic) / 1000);
     this.sureYazisi.setText(`${String(Math.floor(sn / 60)).padStart(2, '0')}:${String(sn % 60).padStart(2, '0')}`);
   }
