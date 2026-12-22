@@ -207,6 +207,8 @@ let ekranAdi = ''; // 'ana' | 'oda' | diğer
 let aktifOyun = null; // { oyun, tohum }
 let yeniYildizId = null; // ana ekrana dönünce gelişi canlandırılacak yıldız
 let yildizSozu = null; // yıldız kaydı sürüyorsa bitmesini beklemek için
+// Bitiş ekranındaki "tekrar oyna" durumu: kim istedi, partner gitti mi
+let tekrar = { benimTohum: null, partnerTohum: null, partnerGitti: false };
 
 const OYUNLAR = [
   { id: 'puzzle', ad: 'oyunPuzzle', hazir: true },
@@ -307,6 +309,8 @@ async function yildizlariGoster(ciftId) {
 }
 
 function durumuGuncelle(cevrimici) {
+  // Bitiş ekranındayken partner uygulamadan çıkarsa "tekrar oyna" kapanır
+  if (ekranAdi === 'bitis' && !cevrimici) return partnerBitistenAyrildi();
   if (ekranAdi !== 'ana') return;
   document.getElementById('durumNokta')?.classList.toggle('acik', cevrimici);
   const metin = document.getElementById('durumMetni');
@@ -365,6 +369,9 @@ function anaMesajlar(tip, veri) {
     document.getElementById('davetAlani').innerHTML = '';
     document.getElementById('hata').textContent = t('reddedildi', { ad: partnerAdi });
   }
+  if (tip === 'tekrarIstek') tekrarIstegiGeldi(veri);
+  if (tip === 'tekrarKabul' && ekranAdi === 'bitis') tekrarBaslat(veri.tohum);
+  if (tip === 'bitistenCikti') partnerBitistenAyrildi();
   if (tip === 'odadanCikti' && ekranAdi === 'oda') {
     odadanCik(false).then(() => {
       document.getElementById('hata').textContent = t('partnerCikti', { ad: partnerAdi });
@@ -379,6 +386,7 @@ function anaMesajlar(tip, veri) {
 async function odaAc(oyun, tohum) {
   clearInterval(bekleyici);
   aktifOyun = { oyun, tohum };
+  tekrar = { benimTohum: null, partnerTohum: null, partnerGitti: false };
   sohbetOdada(true);
   ekranAdi = 'oda';
   sonEkran = null;
@@ -387,6 +395,10 @@ async function odaAc(oyun, tohum) {
 
   // Oyun kodu sadece gerektiğinde yüklenir
   const { odaBaslat } = await import('./oda.js');
+  // Çiftin takımyıldızı oyun ekranının üstüne binmesin: gizle, bir kare çizilsin, sonra gökyüzünü durdur
+  const gokSahnesi = await gokyuzuHazir;
+  gokSahnesi.ciftKatmani?.setVisible(false);
+  await new Promise((coz) => setTimeout(coz, 60));
   gokyuzu.pause();
   odaDurumu = await odaBaslat('oda', oyun, {
     kanal,
@@ -409,12 +421,21 @@ function oyunBitti(sureMs, ozet = '') {
       <h2>${t('tamamlandi')}</h2>
       <p class="alt">${t('sure', { sure })}</p>
       <p class="alt" id="ozet"></p>
-      <button id="donBtn">${t('anaEkranaDon')}</button>
+      <p class="tekrar-durum" id="tekrarDurum"></p>
+      <button id="tekrarBtn">${t('tekrarOyna')}</button>
+      <button id="donBtn" class="ikincil">${t('anaEkranaDon')}</button>
     </div>
   `;
   document.getElementById('ozet').textContent = ozet; // isim içerebilir, güvenli ekle
-  // Oyun bittiğinde çıkış partnere "odadan çıktı" diye bildirilmez
-  document.getElementById('donBtn').onclick = () => odadanCik(false);
+  document.getElementById('tekrarBtn').onclick = tekrarIste;
+  // Oyun bittiğinde çıkış partnere "odadan çıktı" diye bildirilmez,
+  // ama bitiş ekranında bekliyorsa "tekrar oyna" düğmesi kapansın diye haber verilir
+  document.getElementById('donBtn').onclick = () => {
+    kanal.gonder('bitistenCikti');
+    odadanCik(false);
+  };
+  // Partner bizden önce bitirip bir şey yaptıysa ekrana yansıt
+  tekrarDurumunuCiz();
 
   // Gökyüzüne yıldız ekle (iki oyuncu da çağırır, veritabanı tek yıldız tutar)
   yildizSozu = supabase
@@ -426,6 +447,73 @@ function oyunBitti(sureMs, ozet = '') {
     .then(({ data, error }) => {
       if (!error && data) yeniYildizId = data.id;
     });
+}
+
+// ---------------------------------------------------------
+// Tekrar oyna: ana ekrana dönmeden aynı oyunun yeni turunu başlatır
+// ---------------------------------------------------------
+
+function tekrarIste() {
+  if (tekrar.partnerGitti || tekrar.benimTohum) return;
+  // Partner zaten istediyse bu bir kabuldür: onun turuyla başla
+  if (tekrar.partnerTohum) {
+    kanal.gonder('tekrarKabul', { tohum: tekrar.partnerTohum });
+    return tekrarBaslat(tekrar.partnerTohum);
+  }
+  tekrar.benimTohum = Math.floor(Math.random() * 1e9);
+  kanal.gonder('tekrarIstek', { oyun: aktifOyun.oyun, tohum: tekrar.benimTohum });
+  tekrarDurumunuCiz();
+}
+
+function tekrarIstegiGeldi({ oyun, tohum }) {
+  // Sadece aynı oyunun bitişindeyken (ya da efekt bitmek üzereyken) geçerli
+  if (!aktifOyun || oyun !== aktifOyun.oyun) return;
+  if (ekranAdi !== 'bitis' && ekranAdi !== 'oda') return;
+  tekrar.partnerTohum = tohum;
+  // İkimiz aynı anda bastıysak: iki taraf da küçük tohumu seçer, ek mesaj gerekmez
+  if (ekranAdi === 'bitis' && tekrar.benimTohum) {
+    return tekrarBaslat(Math.min(tekrar.benimTohum, tohum));
+  }
+  if (ekranAdi === 'bitis') tekrarDurumunuCiz();
+}
+
+function partnerBitistenAyrildi() {
+  if (ekranAdi !== 'bitis' && ekranAdi !== 'oda') return;
+  tekrar.partnerGitti = true;
+  if (ekranAdi === 'bitis') tekrarDurumunuCiz();
+}
+
+function tekrarDurumunuCiz() {
+  const btn = document.getElementById('tekrarBtn');
+  const durum = document.getElementById('tekrarDurum');
+  if (!btn || !durum) return;
+  durum.classList.remove('istek');
+  if (tekrar.partnerGitti) {
+    btn.disabled = true;
+    btn.textContent = t('tekrarOyna');
+    durum.textContent = t('partnerDondu', { ad: partnerAdi });
+  } else if (tekrar.benimTohum) {
+    btn.disabled = true;
+    btn.textContent = t('tekrarBekleniyor', { ad: partnerAdi });
+    durum.textContent = '';
+  } else if (tekrar.partnerTohum) {
+    btn.disabled = false;
+    btn.textContent = t('tekrarOyna');
+    durum.textContent = t('tekrarIstiyor', { ad: partnerAdi });
+    durum.classList.add('istek');
+  } else {
+    btn.disabled = false;
+    btn.textContent = t('tekrarOyna');
+    durum.textContent = '';
+  }
+}
+
+async function tekrarBaslat(tohum) {
+  if (ekranAdi !== 'bitis') return;
+  ekranAdi = 'gecis'; // çift tıklama / çift mesajla iki kez başlamasın
+  odaDurumu?.kapat();
+  odaDurumu = null;
+  await odaAc(aktifOyun.oyun, tohum);
 }
 
 async function odadanCik(partnereHaberVer) {

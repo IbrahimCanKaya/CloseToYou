@@ -605,3 +605,29 @@ button.metin-btn {
     height: calc(100vh - 90px);
   }
 }
+
+/* Bitiş kartı: tekrar oyna */
+.kart.bitis #tekrarBtn {
+  margin-top: 6px;
+}
+
+.tekrar-durum {
+  min-height: 1.3em;
+  margin: 4px 0 0;
+  font-size: 0.95rem;
+  color: var(--lavanta);
+}
+
+.tekrar-durum.istek {
+  color: var(--pembe);
+  font-weight: 700;
+  animation: tekrar-nabiz 1.2s ease-in-out infinite;
+}
+
+@keyframes tekrar-nabiz {
+  50% { transform: scale(1.06); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tekrar-durum.istek { animation: none; }
+}
