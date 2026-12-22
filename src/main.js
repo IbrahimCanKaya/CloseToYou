@@ -65,6 +65,14 @@ async function yonlendir() {
   } = await supabase.auth.getSession();
   if (!session) return girisEkrani();
 
+  // İsmini henüz kendisi yazmamış kullanıcı (eski hesaplar) önce isim seçer
+  const { data: profil } = await supabase
+    .from('kullanicilar')
+    .select('ad, ad_secildi')
+    .eq('id', session.user.id)
+    .maybeSingle();
+  if (profil && !profil.ad_secildi) return adEkrani();
+
   const { data: ciftId, error } = await supabase.rpc('aktif_cift_id');
   if (error) throw error;
   if (!ciftId) return eslesmeEkrani();
@@ -75,19 +83,27 @@ async function yonlendir() {
 // 1. Giriş ekranı
 // ---------------------------------------------------------
 
+let kayitModu = false; // giriş ekranı: false = giriş yap, true = kayıt ol
+
 function girisEkrani() {
   ciz(
     `
     <h1>CloseToYou</h1>
     <p class="alt">${t('slogan')}</p>
+    ${kayitModu ? `<input id="ad" maxlength="20" placeholder="${t('adin')}" autocomplete="given-name" />` : ''}
     <input id="eposta" type="email" placeholder="${t('eposta')}" autocomplete="email" />
-    <input id="sifre" type="password" placeholder="${t('sifre')}" autocomplete="current-password" />
-    <button id="girisBtn">${t('girisYap')}</button>
-    <button id="kayitBtn" class="ikincil">${t('kayitOl')}</button>
+    <input id="sifre" type="password" placeholder="${t('sifre')}" autocomplete="${kayitModu ? 'new-password' : 'current-password'}" />
+    <button id="anaBtn">${t(kayitModu ? 'kayitOl' : 'girisYap')}</button>
     <p id="hata" class="hata"></p>
+    <button id="modBtn" class="metin-btn">${t(kayitModu ? 'hesapVar' : 'hesapYok')}</button>
   `,
     girisEkrani,
   );
+
+  document.getElementById('modBtn').onclick = () => {
+    kayitModu = !kayitModu;
+    girisEkrani();
+  };
 
   const bilgiler = () => {
     const email = document.getElementById('eposta').value.trim();
@@ -96,22 +112,51 @@ function girisEkrani() {
     return { email, password };
   };
 
-  document.getElementById('girisBtn').onclick = (e) =>
+  document.getElementById('anaBtn').onclick = (e) =>
     islem(e.target, async () => {
-      const { error } = await supabase.auth.signInWithPassword(bilgiler());
-      if (error) throw error;
-      await yonlendir();
-    });
-
-  document.getElementById('kayitBtn').onclick = (e) =>
-    islem(e.target, async () => {
-      const { data, error } = await supabase.auth.signUp(bilgiler());
+      if (!kayitModu) {
+        const { error } = await supabase.auth.signInWithPassword(bilgiler());
+        if (error) throw error;
+        return yonlendir();
+      }
+      const ad = document.getElementById('ad').value.trim().replace(/\s+/g, ' ');
+      const giris = bilgiler();
+      if (!ad) throw new Error(t('hataBos'));
+      if (ad.length < 2 || ad.length > 20) throw new Error(t('hataAd'));
+      // İsim kayıt bilgisine eklenir, veritabanı profili bununla oluşturur
+      const { data, error } = await supabase.auth.signUp({ ...giris, options: { data: { ad } } });
       if (error) throw error;
       // E-posta onayı açıksa oturum hemen açılmaz
       if (!data.session) {
         document.getElementById('hata').textContent = t('epostaOnay');
         return;
       }
+      await yonlendir();
+    });
+}
+
+// Eski hesaplar için bir kerelik isim seçimi
+function adEkrani(onerilen = '') {
+  ciz(
+    `
+    <h2>${t('adBaslik')}</h2>
+    <p class="alt">${t('adAciklama')}</p>
+    <input id="ad" maxlength="20" placeholder="${t('adin')}" autocomplete="given-name" />
+    <button id="kaydetBtn">${t('kaydet')}</button>
+    <p id="hata" class="hata"></p>
+    <button id="cikisBtn" class="metin-btn">${t('cikis')}</button>
+  `,
+    () => adEkrani(document.getElementById('ad')?.value ?? onerilen),
+  );
+  const kutu = document.getElementById('ad');
+  kutu.value = onerilen; // kullanıcı verisi: value ile, HTML olarak değil
+  document.getElementById('cikisBtn').onclick = cikisYap;
+  document.getElementById('kaydetBtn').onclick = (e) =>
+    islem(e.target, async () => {
+      const ad = kutu.value.trim().replace(/\s+/g, ' ');
+      if (ad.length < 2 || ad.length > 20) throw new Error(t('hataAd'));
+      const { error } = await supabase.rpc('ad_kaydet', { p_ad: ad });
+      if (error) throw error;
       await yonlendir();
     });
 }
@@ -209,6 +254,7 @@ let yeniYildizId = null; // ana ekrana dönünce gelişi canlandırılacak yıld
 let yildizSozu = null; // yıldız kaydı sürüyorsa bitmesini beklemek için
 // Bitiş ekranındaki "tekrar oyna" durumu: kim istedi, partner gitti mi
 let tekrar = { benimTohum: null, partnerTohum: null, partnerGitti: false };
+let bekleyenDavet = null; // ana ekran dışındayken gelen davet
 
 const OYUNLAR = [
   { id: 'puzzle', ad: 'oyunPuzzle', hazir: true },
@@ -260,6 +306,7 @@ async function anaEkran(ciftId) {
         </button>`,
       ).join('')}
     </div>
+    <button id="siralamaBtn" class="ikincil siralama-btn">${t('siralama')}</button>
     <p id="hata" class="hata"></p>
     <button id="cikisBtn" class="metin-btn">${t('cikis')}</button>
   `,
@@ -272,10 +319,16 @@ async function anaEkran(ciftId) {
   // Kullanıcının yazdığı isim innerHTML ile değil textContent ile eklenir (güvenlik)
   document.getElementById('bagliMetni').textContent = t('bagli', { ad: partnerAdi });
   document.getElementById('cikisBtn').onclick = cikisYap;
+  document.getElementById('siralamaBtn').onclick = () => liderlikEkrani('hafta');
   document.querySelectorAll('.oyun-kart[data-oyun]').forEach((btn) => {
     btn.onclick = () => davetEt(btn.dataset.oyun);
   });
   durumuGuncelle(kanal.partnerCevrimici);
+  // Sıralama ekranındayken gelen davet kaybolmasın
+  if (bekleyenDavet) {
+    davetGoster(bekleyenDavet.oyun, bekleyenDavet.tohum);
+    bekleyenDavet = null;
+  }
   ekran.querySelector('.kart').classList.add('ana');
   await yildizlariGoster(ciftId);
 }
@@ -364,6 +417,8 @@ function davetGoster(oyun, tohum) {
 // Ana ekran ve oda dışındaki genel mesajlar
 function anaMesajlar(tip, veri) {
   if (tip === 'davet' && ekranAdi === 'ana') davetGoster(veri.oyun, veri.tohum);
+  if (tip === 'davet' && ekranAdi === 'liderlik') bekleyenDavet = veri;
+  if (tip === 'ret' || tip === 'odadanCikti') bekleyenDavet = null;
   if (tip === 'kabul' && ekranAdi === 'ana') odaAc(veri.oyun, veri.tohum);
   if (tip === 'ret' && ekranAdi === 'ana') {
     document.getElementById('davetAlani').innerHTML = '';
@@ -380,12 +435,86 @@ function anaMesajlar(tip, veri) {
 }
 
 // ---------------------------------------------------------
+// Sıralama: haftalık ve tüm zamanlar
+// ---------------------------------------------------------
+
+async function liderlikEkrani(donem) {
+  ciz(
+    `
+    <h2>${t('siralamaBaslik')}</h2>
+    <div class="sekmeler" role="tablist">
+      <button role="tab" class="sekme" data-donem="hafta" aria-selected="${donem === 'hafta'}">${t('haftalik')}</button>
+      <button role="tab" class="sekme" data-donem="tum" aria-selected="${donem === 'tum'}">${t('tumZamanlar')}</button>
+    </div>
+    <ol id="liste" class="liste"><li class="liste-bilgi">${t('bekleyin')}</li></ol>
+    <p class="alt kucuk">${donem === 'hafta' ? t('haftaSifirlanir') : ''}</p>
+    <p id="hata" class="hata"></p>
+    <button id="geriBtn" class="ikincil">${t('geri')}</button>
+  `,
+    () => liderlikEkrani(donem),
+  );
+  ekranAdi = 'liderlik';
+  ekran.querySelector('.kart').classList.add('liderlik');
+  document.getElementById('geriBtn').onclick = () => anaEkran(aktifCiftId);
+  document.querySelectorAll('.sekme').forEach((btn) => {
+    btn.onclick = () => btn.dataset.donem !== donem && liderlikEkrani(btn.dataset.donem);
+  });
+
+  const { data: satirlar, error } = await supabase.rpc('liderlik', { p_donem: donem });
+  const liste = document.getElementById('liste');
+  if (!liste || ekranAdi !== 'liderlik') return; // bu arada başka ekrana geçildi
+  if (error) {
+    liste.innerHTML = '';
+    return hataGoster(error);
+  }
+
+  liste.innerHTML = '';
+  if (!satirlar.length) {
+    liste.innerHTML = `<li class="liste-bilgi">${t('siralamaBos')}</li>`;
+    return;
+  }
+  let oncekiSira = 0;
+  for (const s of satirlar) {
+    // İlk 50'nin dışındaysak araya "…" koy
+    if (s.sira > oncekiSira + 1) {
+      const bosluk = document.createElement('li');
+      bosluk.className = 'liste-bilgi';
+      bosluk.textContent = '…';
+      liste.append(bosluk);
+    }
+    oncekiSira = s.sira;
+    const li = document.createElement('li');
+    li.className = 'satir' + (s.biz ? ' biz' : '') + (s.sira <= 3 ? ` ilk${s.sira}` : '');
+    const sira = document.createElement('span');
+    sira.className = 'sira';
+    sira.textContent = s.sira <= 3 ? ['🥇', '🥈', '🥉'][s.sira - 1] : s.sira;
+    const ad = document.createElement('span');
+    ad.className = 'cift';
+    ad.textContent = s.cift_adi; // kullanıcıların yazdığı isimler: sadece textContent
+    const yildiz = document.createElement('span');
+    yildiz.className = 'yildiz';
+    yildiz.textContent = t('yildizKisa', { n: s.yildiz });
+    li.append(sira, ad, yildiz);
+    liste.append(li);
+  }
+  if (!satirlar.some((s) => s.biz)) {
+    const bilgi = document.createElement('li');
+    bilgi.className = 'liste-bilgi';
+    bilgi.textContent = t('biziYok');
+    liste.append(bilgi);
+  }
+  liste.querySelector('.biz')?.scrollIntoView({ block: 'nearest' });
+}
+
+// ---------------------------------------------------------
 // 4. Oyun odası
 // ---------------------------------------------------------
 
 async function odaAc(oyun, tohum) {
   clearInterval(bekleyici);
   aktifOyun = { oyun, tohum };
+  // Başlangıç saati sunucuda tutulur (yıldız hilesine karşı). İki taraf da çağırır, ilki geçerli.
+  supabase.rpc('oturum_baslat', { p_oyun: oyun, p_oturum: String(tohum) }).then(() => {});
   tekrar = { benimTohum: null, partnerTohum: null, partnerGitti: false };
   sohbetOdada(true);
   ekranAdi = 'oda';
@@ -445,7 +574,8 @@ function oyunBitti(sureMs, ozet = '') {
       p_sure_ms: Math.round(sureMs),
     })
     .then(({ data, error }) => {
-      if (!error && data) yeniYildizId = data.id;
+      // Kurallara uymayan oyun (çok kısa, günlük sınır...) yıldız vermez: data boş gelir
+      if (!error && data?.id) yeniYildizId = data.id;
     });
 }
 

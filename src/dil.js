@@ -9,6 +9,21 @@ const metinler = {
     cikis: 'Çıkış',
     bekleyin: 'Bekleyin...',
     epostaOnay: 'Kayıt tamam. E-postana gelen bağlantıya tıkla, sonra giriş yap.',
+    adin: 'İsim',
+    hesapYok: 'Hesabın yok mu? Kayıt ol',
+    hesapVar: 'Zaten hesabın var mı? Giriş yap',
+    adBaslik: 'Sana ne diyelim?',
+    adAciklama: 'Partnerin ve sıralama tablosu bu ismi görecek.',
+    kaydet: 'Kaydet',
+    siralama: '🏆 Sıralama',
+    siralamaBaslik: 'Sıralama',
+    haftalik: 'Bu hafta',
+    tumZamanlar: 'Tüm zamanlar',
+    siralamaBos: 'Henüz kimse yıldız toplamadı. İlk siz olun!',
+    biziYok: 'Bu dönemde henüz yıldızınız yok. Bir oyun oynayın!',
+    yildizKisa: '{n} ✦',
+    geri: '← Geri',
+    haftaSifirlanir: 'Haftalık sıralama her pazartesi sıfırlanır.',
 
     eslesmeBaslik: 'Partnerinle eşleş',
     eslesmeAciklama: 'Biriniz kod oluştursun, diğeriniz o kodu girsin.',
@@ -75,6 +90,7 @@ const metinler = {
     hataKod: 'Bu kod bulunamadı. Harfleri kontrol et.',
     hataKendi: 'Kendi kodunu giremezsin.',
     hataBos: 'Lütfen tüm alanları doldur.',
+    hataAd: 'İsim 2-20 karakter olmalı.',
   },
   en: {
     slogan: 'Play together, even when you are apart',
@@ -85,6 +101,21 @@ const metinler = {
     cikis: 'Log out',
     bekleyin: 'Please wait...',
     epostaOnay: 'Signed up. Click the link in your email, then log in.',
+    adin: 'Name',
+    hesapYok: "Don't have an account? Sign up",
+    hesapVar: 'Already have an account? Log in',
+    adBaslik: 'What should we call you?',
+    adAciklama: 'Your partner and the leaderboard will see this name.',
+    kaydet: 'Save',
+    siralama: '🏆 Leaderboard',
+    siralamaBaslik: 'Leaderboard',
+    haftalik: 'This week',
+    tumZamanlar: 'All time',
+    siralamaBos: 'No one has collected stars yet. Be the first!',
+    biziYok: "You don't have any stars in this period yet. Play a game!",
+    yildizKisa: '{n} ✦',
+    geri: '← Back',
+    haftaSifirlanir: 'The weekly leaderboard resets every Monday.',
 
     eslesmeBaslik: 'Pair with your partner',
     eslesmeAciklama: 'One of you creates a code, the other enters it.',
@@ -151,6 +182,7 @@ const metinler = {
     hataKod: 'Code not found. Check the letters.',
     hataKendi: 'You cannot enter your own code.',
     hataBos: 'Please fill in all fields.',
+    hataAd: 'Name must be 2-20 characters.',
   },
 };
 
@@ -195,5 +227,6 @@ export function hataMetni(hata) {
   if (m.includes('Zaten bir partnerle')) return t('hataZaten');
   if (m.includes('Kod bulunamadı')) return t('hataKod');
   if (m.includes('Kendi kodunu')) return t('hataKendi');
+  if (m.includes('2-20 karakter')) return t('hataAd');
   return m;
 }

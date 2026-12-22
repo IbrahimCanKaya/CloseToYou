@@ -631,3 +631,124 @@ button.metin-btn {
 @media (prefers-reduced-motion: reduce) {
   .tekrar-durum.istek { animation: none; }
 }
+
+/* ---------------------------------------------------------
+   Sıralama (liderlik tablosu)
+   --------------------------------------------------------- */
+.siralama-btn {
+  border-radius: 16px;
+}
+
+.sekmeler {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(255, 244, 230, 0.06);
+  border: 1px solid rgba(200, 182, 226, 0.25);
+}
+
+.sekmeler .sekme {
+  padding: 10px;
+  background: transparent;
+  color: var(--lavanta);
+  font-weight: 700;
+}
+
+.sekmeler .sekme[aria-selected='true'] {
+  background: var(--pembe);
+  color: var(--gece);
+}
+
+.liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 46vh;
+  overflow-y: auto;
+  text-align: left;
+}
+
+.liste .satir {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: rgba(255, 244, 230, 0.05);
+}
+
+.liste .satir.ilk1 {
+  background: rgba(244, 194, 215, 0.14);
+}
+
+.liste .satir.biz {
+  background: rgba(189, 224, 254, 0.16);
+  outline: 1px solid var(--mavi);
+}
+
+.liste .sira {
+  min-width: 2em;
+  text-align: center;
+  font-weight: 800;
+  color: var(--lavanta);
+}
+
+.liste .cift {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+}
+
+.liste .yildiz {
+  font-weight: 800;
+  color: var(--pembe);
+  white-space: nowrap;
+}
+
+.liste .liste-bilgi {
+  padding: 10px;
+  text-align: center;
+  color: var(--lavanta);
+}
+
+.alt.kucuk {
+  font-size: 0.8rem;
+  margin: 0;
+}
+
+.alt.kucuk:empty {
+  display: none;
+}
+
+@media (max-height: 500px) {
+  .kart.ana .siralama-btn {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  /* Yan çevrilmiş telefonda başlık ve not gizlenir, listeye yer kalsın */
+  .kart.liderlik h2,
+  .kart.liderlik .alt.kucuk {
+    display: none;
+  }
+
+  .kart.liderlik .sekme {
+    padding: 7px;
+  }
+
+  .liste {
+    max-height: calc(100vh - 180px);
+    gap: 4px;
+  }
+
+  .liste .satir {
+    padding: 6px 12px;
+  }
+}
