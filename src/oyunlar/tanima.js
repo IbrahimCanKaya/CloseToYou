@@ -35,6 +35,7 @@ export class Tanima extends Phaser.Scene {
     this.partnerAdi = a.partnerAdi || '?';
     this.tohum = String(a.tohum);
     this.ciftId = a.ciftId;
+    this.premium = !!a.premium; // kendi yazılan sorular sadece premium çiftte karışır
     this.bittiBildir = a.bitti;
   }
 
@@ -68,7 +69,7 @@ export class Tanima extends Phaser.Scene {
   async listeHazirla() {
     let ozel = [];
     try {
-      ozel = await ozelSorulariListele(this.ciftId);
+      if (this.premium) ozel = await ozelSorulariListele(this.ciftId);
     } catch {
       /* özel sorular yüklenemezse sadece hazır sorularla oynanır */
     }

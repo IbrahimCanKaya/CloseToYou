@@ -422,13 +422,13 @@ function davetGonder(oyun, foto) {
   alan.firstChild.textContent = t('davetGonderildi', { ad: partnerAdi });
 }
 
-// "Beni Ne Kadar Tanıyorsun?" davetinden önce: davet et ya da kendi sorularını yaz
+// "Beni Ne Kadar Tanıyorsun?" davetinden önce: davet et ya da kendi sorularını yaz (premium)
 async function tanimaSecimi() {
   const alan = document.getElementById('davetAlani');
   alan.innerHTML = `<p class="bekleniyor">${t('bekleyin')}</p>`;
   let liste = [];
   try {
-    liste = await ozelSorulariListele(aktifCiftId);
+    if (premium) liste = await ozelSorulariListele(aktifCiftId);
   } catch {
     /* sorular yüklenemezse yine de davet edilebilir */
   }
@@ -437,18 +437,18 @@ async function tanimaSecimi() {
   const onun = liste.length - benim;
   alan.innerHTML = `
     <div class="davet tanima-secimi">
-      <p>${t('tanimaSecimBaslik')}</p>
+      <p>${t(premium ? 'tanimaSecimBaslik' : 'tanimaSecimPremiumsuz')}</p>
       <p class="alt kucuk" id="ozelBilgi"></p>
       <div class="davet-butonlar">
         <button id="tanimaDavetBtn">${t('davetEt')}</button>
-        <button id="sorularimBtn" class="ikincil">${t('sorularim', { n: benim })}</button>
+        <button id="sorularimBtn" class="ikincil">${premium ? t('sorularim', { n: benim }) : t('sorularimKilitli')}</button>
       </div>
       <button id="vazgecBtn" class="metin-btn">${t('vazgec')}</button>
     </div>
   `;
-  if (onun) document.getElementById('ozelBilgi').textContent = t('ozelBilgi', { ad: partnerAdi, n: onun });
+  if (premium && onun) document.getElementById('ozelBilgi').textContent = t('ozelBilgi', { ad: partnerAdi, n: onun });
   document.getElementById('tanimaDavetBtn').onclick = () => davetGonder('tanima', null);
-  document.getElementById('sorularimBtn').onclick = () => sorularEkrani();
+  document.getElementById('sorularimBtn').onclick = () => (premium ? sorularEkrani() : premiumTanitim('soru'));
   document.getElementById('vazgecBtn').onclick = () => (alan.innerHTML = '');
 }
 
@@ -534,6 +534,7 @@ function anaMesajlar(tip, veri) {
 // ---------------------------------------------------------
 
 async function sorularEkrani() {
+  if (!premium) return premiumTanitim('soru');
   ciz(
     `
     <h2>${t('sorularimBaslik')}</h2>
@@ -649,22 +650,30 @@ async function sorularEkrani() {
 // Albüm: çiftin ortak fotoğrafları (premium)
 // ---------------------------------------------------------
 
+// Premium olmayan çifte gösterilen tanıtım: hangi özellikten gelindiyse onu öne çıkarır
+function premiumTanitim(nereden) {
+  const soru = nereden === 'soru';
+  ciz(
+    `
+    <div class="kalp">${soru ? '✏️' : '📷'}</div>
+    <h2>${t(soru ? 'soruPremiumBaslik' : 'premiumBaslik')}</h2>
+    <p class="alt">${t(soru ? 'soruPremiumAciklama' : 'premiumAciklama')}</p>
+    <ul class="premium-liste">
+      <li>📷 ${t('premiumAlbum')}</li>
+      <li>✏️ ${t('premiumSorular')}</li>
+      <li>💞 ${t('premiumIkiniz')}</li>
+    </ul>
+    <button disabled>${t('premiumYakinda')}</button>
+    <button id="geriBtn" class="ikincil">${t('geri')}</button>
+  `,
+    () => premiumTanitim(nereden),
+  );
+  ekranAdi = 'album'; // sıralama/albüm gibi: gelen davet ana ekrana dönünce gösterilir
+  document.getElementById('geriBtn').onclick = () => anaEkran(aktifCiftId);
+}
+
 async function albumEkrani() {
-  if (!premium) {
-    ciz(
-      `
-      <div class="kalp">📷</div>
-      <h2>${t('premiumBaslik')}</h2>
-      <p class="alt">${t('premiumAciklama')}</p>
-      <button disabled>${t('premiumYakinda')}</button>
-      <button id="geriBtn" class="ikincil">${t('geri')}</button>
-    `,
-      albumEkrani,
-    );
-    ekranAdi = 'album';
-    document.getElementById('geriBtn').onclick = () => anaEkran(aktifCiftId);
-    return;
-  }
+  if (!premium) return premiumTanitim('album');
 
   ciz(
     `
@@ -886,6 +895,7 @@ async function odaAc(oyun, tohum, foto = null) {
     partnerAdi,
     tohum,
     ciftId: aktifCiftId,
+    premium,
     fotoUrl,
     bitti: oyunBitti,
   });
