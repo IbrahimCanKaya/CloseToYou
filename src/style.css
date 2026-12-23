@@ -1553,3 +1553,29 @@ body.odada #sesKontrol {
   .tahmin-kanal .tahmin-form input { padding: 5px 10px; font-size: 16px; }
   .tahmin-kanal .tahmin-form button { padding: 5px 10px; font-size: 13px; }
 }
+
+/* Telefon yan çevrilince: oyun dikey kalır, üstte uyarı */
+#donUyari { display: none; }
+body.telefon-yatay #donUyari {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: #2b2d42;
+  color: #fff4e6;
+  font-size: 18px;
+  font-weight: 700;
+  text-align: center;
+}
+#donUyari .don-ikon {
+  font-size: 54px;
+  animation: dikDon 1.8s ease-in-out infinite;
+}
+@keyframes dikDon {
+  0%, 25% { transform: rotate(-90deg); }
+  55%, 100% { transform: rotate(0deg); }
+}

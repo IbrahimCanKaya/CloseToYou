@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { telefonMu } from './yon.js';
 
 // Her oyunun sahnesi sadece o oyun açıldığında yüklenir
 const SAHNELER = {
@@ -13,7 +14,9 @@ export async function odaBaslat(kapsayiciId, oyunId, ayarlar) {
   const Sahne = await SAHNELER[oyunId]();
 
   // Ekran dik tutuluyorsa oyun dikey düzende (1080x1920) kurulur
-  let dikey = window.innerHeight > window.innerWidth;
+  // Telefonda hep dikey: yan çevrilirse düzen değişmez, üstte "dik tut" uyarısı çıkar
+  const dikeyMi = () => telefonMu() || window.innerHeight > window.innerWidth;
+  let dikey = dikeyMi();
   ayarlar = { ...ayarlar, dikey };
 
   const oyun = new Phaser.Game({
@@ -35,7 +38,7 @@ export async function odaBaslat(kapsayiciId, oyunId, ayarlar) {
   const boyutDegisti = () => {
     clearTimeout(zamanlayici);
     zamanlayici = setTimeout(() => {
-      const yeniDikey = window.innerHeight > window.innerWidth;
+      const yeniDikey = dikeyMi();
       if (yeniDikey === dikey) return;
       dikey = yeniDikey;
       oyun.scale.setGameSize(dikey ? 1080 : 1920, dikey ? 1920 : 1080);

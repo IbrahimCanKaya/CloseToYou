@@ -1,4 +1,5 @@
 import './style.css';
+import './yon.js';
 import { baslatGokyuzu, gokyuzuHazir } from './gokyuzu.js';
 import { supabase } from './supabase.js';
 import { t, dil, dilDegistir, hataMetni } from './dil.js';
