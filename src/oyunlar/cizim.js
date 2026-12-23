@@ -34,14 +34,14 @@ const KALINLIKLAR = [6, 18];
 const YATAY = {
   tuvalX: 100, tuvalY: 200, olcek: 1, baslik: true, yazi: 1,
   tur: [1600, 230], rol: [1600, 290], kelime: [1600, 380], kelimeGenislik: 460,
-  sure: [1600, 470], puan: [1600, 555], form: 612, liste: [1600, 712, 470, 128],
+  sure: [1600, 470], puan: [1600, 555], form: 922, liste: [1600, 612, 470, 296],
   renkler: [1410, 870, 76], kalin: [1410, 960, 90], temizle: [1730, 960], sonuc: 175,
 };
 // Dikey ekran (1080x1920): bilgiler üstte, tuval ortada, araçlar altında
 const DIKEY = {
   tuvalX: 30, tuvalY: 400, olcek: 1020 / 1200, baslik: false, yazi: 1.4,
   tur: [540, 200], rol: [540, 265], kelime: [540, 345], kelimeGenislik: 1000,
-  sure: [950, 105], puan: [540, 1390], liste: [540, 1470, 960, 240],
+  sure: [950, 105], puan: [540, 1390], liste: [540, 1465, 960, 275],
   renkler: [265, 1160, 110], kalin: [265, 1275, 115], temizle: [790, 1275], sonuc: 200,
 };
 
@@ -89,7 +89,6 @@ export class CizTahmin extends Phaser.Scene {
     this.kalin = 0;
     this.tampon = [];
     this.bekleyenSecim = {};
-    this.tahminListesi = [];
 
     // Her turun 3 aday kelimesi: iki tarafta da aynı karışık listeden sırayla alınır
     const r = new Phaser.Math.RandomDataGenerator([this.tohum]);
@@ -138,7 +137,13 @@ export class CizTahmin extends Phaser.Scene {
     document.getElementById('ekran').append(this.dom);
     // Tahmin listesi ayrı bir katmanda: tur sonucu ve kelime seçimi onu silmez
     this.listeKutu = document.createElement('div');
-    this.listeKutu.className = 'tahmin-liste';
+    this.listeKutu.className = 'tahmin-kanal';
+    const kanalBaslik = document.createElement('div');
+    kanalBaslik.className = 'tahmin-kanal-baslik';
+    kanalBaslik.textContent = t('tahminler');
+    this.kanalGovde = document.createElement('div');
+    this.kanalGovde.className = 'tahmin-kanal-govde';
+    this.listeKutu.append(kanalBaslik, this.kanalGovde);
     document.getElementById('ekran').append(this.listeKutu);
 
     this.dinlemeyiBirak = this.kanal.dinle((tip, veri) => this.mesajAl(tip, veri));
@@ -180,7 +185,6 @@ export class CizTahmin extends Phaser.Scene {
     sesCal('tur');
     this.durum = 'secim';
     this.kelime = null;
-    this.tahminListesi = [];
     this.sonucYazi?.destroy();
     this.tuvalTemizle(false);
     this.benCizerim = this.cizici(tur) === this.benimId;
@@ -191,7 +195,7 @@ export class CizTahmin extends Phaser.Scene {
     this.kelimeYazi.setText('');
     this.sureYazi.setText('');
     this.puanlariGoster();
-    this.listeyiCiz();
+    this.bilgiSatiri(t('cizTur', { n: tur, toplam: TUR_SAYISI }), 'ayrac');
     this.araclar.setVisible(false);
 
     if (this.benCizerim) {
@@ -328,31 +332,29 @@ export class CizTahmin extends Phaser.Scene {
   }
 
   tahminEkle(metin, benMi = true) {
-    this.tahminListesi.push({ metin: metin.slice(0, 30), benMi });
-    this.listeyiCiz();
+    this.satirEkle(benMi ? t('sen') : this.partnerAdi, metin.slice(0, 30), benMi ? 'ben' : 'o');
   }
 
-  // Tahminler küçük balonlar halinde; en yenisi başta ve vurgulu.
-  // Sığmayan eski tahminler alttan taşar ve gizlenir.
-  listeyiCiz() {
-    const kutu = this.listeKutu;
-    if (!kutu) return;
-    kutu.replaceChildren();
-    if (!this.tahminListesi.length) return;
-    const baslik = document.createElement('div');
-    baslik.className = 'tahmin-baslik';
-    baslik.textContent = t('tahminler', { n: this.tahminListesi.length });
-    const satir = document.createElement('div');
-    satir.className = 'tahmin-balonlar';
-    [...this.tahminListesi].reverse().slice(0, 12).forEach((g, i) => {
-      const b = document.createElement('span');
-      b.className = `tahmin-balon ${g.benMi ? 'ben' : 'o'}${i === 0 ? ' yeni' : ''}`;
-      const kim = document.createElement('b');
-      kim.textContent = g.benMi ? t('sen') : this.partnerAdi;
-      b.append(kim, document.createTextNode(g.metin));
-      satir.append(b);
-    });
-    kutu.append(baslik, satir);
+  // Sohbet kanalı gibi: "Ad: tahmin" satırları alt alta birikir, oyun boyunca silinmez.
+  satirEkle(ad, metin, tur) {
+    const govde = this.kanalGovde;
+    if (!govde) return;
+    const altta = govde.scrollHeight - govde.scrollTop - govde.clientHeight < 30;
+    const s = document.createElement('div');
+    s.className = `kanal-satir ${tur}`;
+    if (ad) {
+      const b = document.createElement('b');
+      b.textContent = `${ad}:`;
+      s.append(b, document.createTextNode(' '));
+    }
+    s.append(document.createTextNode(metin));
+    govde.append(s);
+    // Kullanıcı eski yazılara bakmak için yukarı kaydırmadıysa en alta in
+    if (altta) govde.scrollTop = govde.scrollHeight;
+  }
+
+  bilgiSatiri(metin, tur = 'bilgi') {
+    this.satirEkle(null, metin, tur);
   }
 
   // Listeyi oyun alanındaki kendi bölgesine oturt (tuvalin ve araçların üstüne binmez)
@@ -362,12 +364,13 @@ export class CizTahmin extends Phaser.Scene {
     const k = this.game.canvas.getBoundingClientRect();
     const olcek = k.width / this.scale.width;
     const [x, y, g, h0] = this.D.liste;
-    // Geniş ekranda tahmin eden tarafta araç çubuğu yok: liste aşağı kadar uzayabilir
-    const h = !this.dikey && !this.benCizerim ? 330 : h0;
+    const h = !this.dikey && this.benCizerim ? 230 : h0; // çizerken altta araç çubuğu var
     kutu.style.left = `${k.left + (x - g / 2) * olcek}px`;
     kutu.style.top = `${k.top + y * olcek}px`;
     kutu.style.width = `${g * olcek}px`;
     kutu.style.height = `${h * olcek}px`;
+    // Kutu boyu değişince en yeni yazılar görünür kalsın
+    if (this.kanalGovde) this.kanalGovde.scrollTop = this.kanalGovde.scrollHeight;
   }
 
   kalanSaniye() {
@@ -397,6 +400,12 @@ export class CizTahmin extends Phaser.Scene {
 
     sesCal(bulundu ? 'dogru' : 'yanlis');
     if (bulundu) this.bilinenTur++;
+    this.bilgiSatiri(
+      bulundu
+        ? t('kanalBildi', { ad: tahminEden === this.benimId ? t('sen') : this.partnerAdi, kelime: this.kelime[dil()] })
+        : t('sureDoldu', { kelime: this.kelime[dil()] }),
+      bulundu ? 'dogru' : 'bilgi',
+    );
     const satirlar = [];
     if (!bulundu) {
       satirlar.push(t('sureDoldu', { kelime: this.kelime[dil()] }));
@@ -436,7 +445,7 @@ export class CizTahmin extends Phaser.Scene {
 
   tamamlandi() {
     this.durum = 'bitti';
-    this.listeKutu?.replaceChildren();
+    this.listeKutu?.classList.add('gizle');
     this.sonucYazi?.destroy();
     this.dom.innerHTML = '';
     const ben = this.puanlar[this.benimId];

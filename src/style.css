@@ -1465,63 +1465,52 @@ body.odada #sesKontrol {
   display: none;
 }
 
-/* Çiz-Tahmin Et: tahmin balonları */
-.tahmin-liste {
+/* Çiz-Tahmin Et: tahmin kanalı (sohbet gibi) */
+.tahmin-kanal {
   position: fixed;
   z-index: 2;
-  pointer-events: none;
-  overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  border-radius: 16px;
+  background: rgba(43, 45, 66, 0.72);
+  border: 1px solid rgba(200, 182, 226, 0.3);
+  overflow: hidden;
 }
-.tahmin-baslik {
-  font-size: 12px;
-  letter-spacing: 0.04em;
-  color: #c8b6e2;
-  text-align: center;
+.tahmin-kanal.gizle { display: none; }
+.tahmin-kanal-baslik {
   flex: none;
-}
-.tahmin-balonlar {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-content: flex-start;
-  gap: 6px;
-  overflow: hidden;
-  min-height: 0;
-}
-.tahmin-balon {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 5px;
-  max-width: 100%;
-  padding: 4px 11px;
-  border-radius: 999px;
-  font-size: 14px;
-  line-height: 1.35;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: #fff4e6;
-  background: rgba(200, 182, 226, 0.14);
-  border: 1px solid rgba(200, 182, 226, 0.25);
-}
-.tahmin-balon b {
+  padding: 6px 12px;
+  font-size: 12px;
   font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #c8b6e2;
+  border-bottom: 1px solid rgba(200, 182, 226, 0.2);
+}
+.tahmin-kanal-govde {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 6px 12px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: #fff4e6;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(200, 182, 226, 0.4) transparent;
+}
+.kanal-satir { overflow-wrap: anywhere; }
+.kanal-satir b { margin-right: 2px; }
+.kanal-satir.ben b { color: #bde0fe; }
+.kanal-satir.o b { color: #f4c2d7; }
+.kanal-satir.ayrac {
+  margin: 6px 0 2px;
+  gap: 10px;
   font-size: 11px;
-  opacity: 0.75;
+  opacity: 0.85;
 }
-.tahmin-balon.ben {
-  background: rgba(189, 224, 254, 0.12);
-  border-color: rgba(189, 224, 254, 0.28);
-}
-.tahmin-balon.yeni {
-  background: rgba(244, 194, 215, 0.24);
-  border-color: rgba(244, 194, 215, 0.6);
-  animation: tahminGeldi 0.25s ease-out;
-}
-@keyframes tahminGeldi {
-  from { transform: scale(0.8); opacity: 0; }
-  to { transform: scale(1); opacity: 1; }
-}
+.kanal-satir.ayrac:first-child { margin-top: 0; }
+.kanal-satir.dogru { color: #a8e6b0; font-weight: 700; font-size: 13px; }
+.kanal-satir.bilgi { color: #c8b6e2; font-style: italic; font-size: 13px; }
