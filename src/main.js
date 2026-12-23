@@ -12,6 +12,7 @@ import {
   fotografEkle,
   fotografSil,
 } from './album.js';
+import { avatar, profilKaldir, profilSikayet, profilYukle } from './profil.js';
 import { OZEL_SORU_SINIRI, SIK_UZUNLUK, SORU_UZUNLUK, ozelSoruEkle, ozelSoruSil, ozelSorulariListele } from './ozelSorular.js';
 
 // Oda açıkken arka plandaki gökyüzü durdurulur, böylece tek oyun çizilir ve takılma olmaz
@@ -260,6 +261,8 @@ let odaDurumu = null; // açık oyun odası
 let ekranAdi = ''; // 'ana' | 'oda' | diğer
 let aktifOyun = null; // { oyun, tohum, foto }  foto: albümdeki fotoğrafın yolu ya da null
 let premium = false; // çiftin premium üyeliği (biri alınca ikisine de açılır)
+let profilYolu = null; // çiftin ortak profil fotoğrafı (Storage yolu)
+let benimAdim = '';
 let yeniYildizId = null; // ana ekrana dönünce gelişi canlandırılacak yıldız
 let yildizSozu = null; // yıldız kaydı sürüyorsa bitmesini beklemek için
 // Bitiş ekranındaki "tekrar oyna" durumu: kim istedi, partner gitti mi
@@ -272,18 +275,20 @@ const OYUNLAR = [
   { id: 'tanima', ad: 'oyunTanima', hazir: true },
 ];
 
-async function anaEkran(ciftId) {
+// profilBilgisi: partnerden az önce gelen profil yolu (veritabanını beklemeden kullanılır)
+async function anaEkran(ciftId, profilBilgisi) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
   const { data: cift, error } = await supabase
     .from('ciftler')
-    .select('kullanici1, kullanici2, premium')
+    .select('kullanici1, kullanici2, premium, profil_yolu')
     .eq('id', ciftId)
     .single();
   if (error) throw error;
   premium = !!cift.premium;
+  profilYolu = profilBilgisi !== undefined ? profilBilgisi : cift.profil_yolu || null;
 
   benimId = user.id;
   partnerId = cift.kullanici1 === user.id ? cift.kullanici2 : cift.kullanici1;
@@ -293,6 +298,8 @@ async function anaEkran(ciftId) {
     .eq('id', partnerId)
     .single();
   partnerAdi = partner?.ad || '?';
+  const { data: ben } = await supabase.from('kullanicilar').select('ad').eq('id', user.id).single();
+  benimAdim = ben?.ad || '';
   aktifCiftId = ciftId;
 
   // Kanalı sadece bir kez aç (dil değişince yeniden açılmasın)
@@ -306,7 +313,7 @@ async function anaEkran(ciftId) {
 
   ciz(
     `
-    <div class="kalp">♥</div>
+    <button id="profilBtn" class="profil-dugme" aria-label="${t('ciftProfili')}"></button>
     <h2 id="bagliMetni"></h2>
     <p class="durum"><span id="durumNokta" class="nokta"></span><span id="durumMetni"></span></p>
     <p id="yildizMetni" class="alt"></p>
@@ -335,6 +342,10 @@ async function anaEkran(ciftId) {
   document.getElementById('bagliMetni').textContent = t('bagli', { ad: partnerAdi });
   document.getElementById('cikisBtn').onclick = cikisYap;
   document.getElementById('siralamaBtn').onclick = () => liderlikEkrani('hafta');
+  const profilBtn = document.getElementById('profilBtn');
+  profilBtn.append(avatar(profilYolu, ciftAdi(), 'buyuk'));
+  if (!profilYolu) profilBtn.append(Object.assign(document.createElement('span'), { className: 'profil-arti', textContent: '+' }));
+  profilBtn.onclick = () => profilEkrani();
   document.getElementById('albumBtn').onclick = () => albumEkrani();
   document.querySelectorAll('.oyun-kart[data-oyun]').forEach((btn) => {
     btn.onclick = () => davetEt(btn.dataset.oyun);
@@ -512,7 +523,12 @@ function davetGoster(oyun, tohum, foto = null) {
 // Ana ekran ve oda dışındaki genel mesajlar
 function anaMesajlar(tip, veri) {
   if (tip === 'davet' && ekranAdi === 'ana') davetGoster(veri.oyun, veri.tohum, veri.foto);
-  if (tip === 'davet' && ['liderlik', 'album', 'sorular'].includes(ekranAdi)) bekleyenDavet = veri;
+  if (tip === 'davet' && ['liderlik', 'album', 'sorular', 'profil'].includes(ekranAdi)) bekleyenDavet = veri;
+  // Partner profil fotoğrafını değiştirdiyse ana ekranı tazele
+  if (tip === 'profilDegisti') {
+    profilYolu = veri.yol || null;
+    if (ekranAdi === 'ana') anaEkran(aktifCiftId, profilYolu);
+  }
   if (tip === 'ret' || tip === 'odadanCikti') bekleyenDavet = null;
   if (tip === 'kabul' && ekranAdi === 'ana') odaAc(veri.oyun, veri.tohum, veri.foto);
   if (tip === 'ret' && ekranAdi === 'ana') {
@@ -791,6 +807,71 @@ async function albumEkrani() {
 }
 
 // ---------------------------------------------------------
+// Çift profili: ortak fotoğraf ve çift kodu (sıralamada herkese görünür)
+// ---------------------------------------------------------
+
+function ciftAdi() {
+  return `${benimAdim} & ${partnerAdi}`;
+}
+
+function profilEkrani() {
+  ciz(
+    `
+    <h2>${t('ciftProfili')}</h2>
+    <div id="profilOnizleme" class="profil-onizleme"></div>
+    <p class="cift-adi" id="profilAd"></p>
+    <label class="dugme" id="profilEtiket">
+      <input id="profilDosya" type="file" accept="image/*" hidden />
+      <span>${t(profilYolu ? 'profilDegistir' : 'profilSec')}</span>
+    </label>
+    ${profilYolu ? `<button id="profilKaldirBtn" class="ikincil">${t('profilKaldir')}</button>` : ''}
+    <p class="alt kucuk">${t('profilUyari')}</p>
+    <p id="hata" class="hata"></p>
+    <button id="geriBtn" class="ikincil">${t('geri')}</button>
+  `,
+    profilEkrani,
+  );
+  ekranAdi = 'profil';
+  ekran.querySelector('.kart').classList.add('profil');
+  document.getElementById('profilOnizleme').append(avatar(profilYolu, ciftAdi(), 'dev'));
+  document.getElementById('profilAd').textContent = ciftAdi();
+  document.getElementById('geriBtn').onclick = () => anaEkran(aktifCiftId);
+
+  const etiket = document.getElementById('profilEtiket');
+  const dosya = document.getElementById('profilDosya');
+  dosya.onchange = async () => {
+    const f = dosya.files[0];
+    dosya.value = '';
+    if (!f) return;
+    etiket.classList.add('kapali');
+    etiket.querySelector('span').textContent = t('bekleyin');
+    try {
+      profilYolu = await profilYukle(aktifCiftId, f, profilYolu);
+      kanal.gonder('profilDegisti', { yol: profilYolu });
+      profilEkrani();
+    } catch (hata) {
+      etiket.classList.remove('kapali');
+      etiket.querySelector('span').textContent = t(profilYolu ? 'profilDegistir' : 'profilSec');
+      document.getElementById('hata').textContent = String(hata.message).includes('resim-degil')
+        ? t('hataResimDosya')
+        : String(hata.message).includes('kapalı') || String(hata.message).includes('row-level')
+          ? t('profilKapali')
+          : t('hataYukleme');
+    }
+  };
+  const kaldir = document.getElementById('profilKaldirBtn');
+  if (kaldir) {
+    kaldir.onclick = (e) =>
+      islem(e.target, async () => {
+        await profilKaldir(profilYolu);
+        profilYolu = null;
+        kanal.gonder('profilDegisti', { yol: null });
+        profilEkrani();
+      });
+  }
+}
+
+// ---------------------------------------------------------
 // Sıralama: haftalık ve tüm zamanlar
 // ---------------------------------------------------------
 
@@ -846,11 +927,46 @@ async function liderlikEkrani(donem) {
     sira.textContent = s.sira <= 3 ? ['🥇', '🥈', '🥉'][s.sira - 1] : s.sira;
     const ad = document.createElement('span');
     ad.className = 'cift';
-    ad.textContent = s.cift_adi; // kullanıcıların yazdığı isimler: sadece textContent
+    const adMetni = document.createElement('span');
+    adMetni.textContent = s.cift_adi; // kullanıcıların yazdığı isimler: sadece textContent
+    const kod = document.createElement('small');
+    kod.textContent = s.etiket ? `#${s.etiket}` : '';
+    ad.append(adMetni, kod);
     const yildiz = document.createElement('span');
     yildiz.className = 'yildiz';
     yildiz.textContent = t('yildizKisa', { n: s.yildiz });
-    li.append(sira, ad, yildiz);
+    li.append(sira, avatar(s.profil, s.cift_adi), ad, yildiz);
+    // Başkasının fotoğrafını şikâyet et (iki dokunuş)
+    if (s.profil && !s.biz) {
+      const sik = document.createElement('button');
+      sik.className = 'sikayet';
+      sik.textContent = '⚑';
+      sik.title = t('sikayetEt');
+      sik.setAttribute('aria-label', t('sikayetEt'));
+      sik.onclick = async () => {
+        if (!sik.classList.contains('emin')) {
+          sik.classList.add('emin');
+          sik.textContent = t('sikayetEmin');
+          setTimeout(() => {
+            if (sik.isConnected && !sik.disabled) {
+              sik.classList.remove('emin');
+              sik.textContent = '⚑';
+            }
+          }, 3000);
+          return;
+        }
+        sik.disabled = true;
+        try {
+          await profilSikayet(s.etiket);
+          sik.textContent = '✓';
+          sik.title = t('sikayetAlindi');
+        } catch (hata) {
+          hataGoster(hata);
+          sik.disabled = false;
+        }
+      };
+      li.append(sik);
+    }
     liste.append(li);
   }
   if (!satirlar.some((s) => s.biz)) {
