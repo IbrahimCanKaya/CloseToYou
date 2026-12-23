@@ -416,7 +416,9 @@ export class CizTahmin extends Phaser.Scene {
     if (bulundu) this.bilinenTur++;
     this.bilgiSatiri(
       bulundu
-        ? t('kanalBildi', { ad: tahminEden === this.benimId ? t('sen') : this.partnerAdi, kelime: this.kelime[dil()] })
+        ? tahminEden === this.benimId
+          ? t('kanalBildin', { kelime: this.kelime[dil()] })
+          : t('kanalBildi', { ad: this.partnerAdi, kelime: this.kelime[dil()] })
         : t('sureDoldu', { kelime: this.kelime[dil()] }),
       bulundu ? 'dogru' : 'bilgi',
     );
