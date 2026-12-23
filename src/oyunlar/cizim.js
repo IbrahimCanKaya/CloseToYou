@@ -34,14 +34,14 @@ const KALINLIKLAR = [6, 18];
 const YATAY = {
   tuvalX: 100, tuvalY: 200, olcek: 1, baslik: true, yazi: 1,
   tur: [1600, 230], rol: [1600, 290], kelime: [1600, 380], kelimeGenislik: 460,
-  sure: [1600, 480], puan: [1600, 580], tahmin: [1600, 730], tahminSatir: 6,
+  sure: [1600, 470], puan: [1600, 555], form: 612, liste: [1600, 712, 470, 128],
   renkler: [1410, 870, 76], kalin: [1410, 960, 90], temizle: [1730, 960], sonuc: 175,
 };
 // Dikey ekran (1080x1920): bilgiler üstte, tuval ortada, araçlar altında
 const DIKEY = {
   tuvalX: 30, tuvalY: 400, olcek: 1020 / 1200, baslik: false, yazi: 1.4,
   tur: [540, 200], rol: [540, 265], kelime: [540, 345], kelimeGenislik: 1000,
-  sure: [950, 105], puan: [540, 1390], tahmin: [540, 1510], tahminSatir: 3,
+  sure: [950, 105], puan: [540, 1390], liste: [540, 1470, 960, 240],
   renkler: [265, 1160, 110], kalin: [265, 1275, 115], temizle: [790, 1275], sonuc: 200,
 };
 
@@ -128,9 +128,6 @@ export class CizTahmin extends Phaser.Scene {
     this.puanYazi = this.add
       .text(...D.puan, '', { ...yaziStili(32, '#c8b6e2'), lineSpacing: 6 })
       .setOrigin(0.5);
-    this.tahminYazi = this.add
-      .text(...D.tahmin, '', { ...yaziStili(28, '#fff4e6'), lineSpacing: 8 })
-      .setOrigin(0.5, 0);
 
     this.araclariOlustur();
     this.cizimGirdisi();
@@ -139,6 +136,10 @@ export class CizTahmin extends Phaser.Scene {
     this.dom = document.createElement('div');
     this.dom.className = 'cizim-dom';
     document.getElementById('ekran').append(this.dom);
+    // Tahmin listesi ayrı bir katmanda: tur sonucu ve kelime seçimi onu silmez
+    this.listeKutu = document.createElement('div');
+    this.listeKutu.className = 'tahmin-liste';
+    document.getElementById('ekran').append(this.listeKutu);
 
     this.dinlemeyiBirak = this.kanal.dinle((tip, veri) => this.mesajAl(tip, veri));
     this.yeniBoyut = () => this.formuYerlestir();
@@ -147,12 +148,16 @@ export class CizTahmin extends Phaser.Scene {
     this.events.once('destroy', () => this.temizle());
 
     this.turBaslat(1);
+    this.listeyiYerlestir();
+    this.time.delayedCall(60, () => this.listeyiYerlestir());
   }
 
   temizle() {
     window.removeEventListener('resize', this.yeniBoyut);
     this.dom?.remove();
     this.dom = null;
+    this.listeKutu?.remove();
+    this.listeKutu = null;
   }
 
   // -------------------------------------------------------
@@ -179,13 +184,14 @@ export class CizTahmin extends Phaser.Scene {
     this.sonucYazi?.destroy();
     this.tuvalTemizle(false);
     this.benCizerim = this.cizici(tur) === this.benimId;
+    this.listeyiYerlestir();
 
     this.turYazi.setText(t('cizTur', { n: tur, toplam: TUR_SAYISI }));
     this.rolYazi.setText(this.benCizerim ? t('senCiz') : t('oCiziyor', { ad: this.partnerAdi }));
     this.kelimeYazi.setText('');
     this.sureYazi.setText('');
     this.puanlariGoster();
-    this.tahminYazi.setText('');
+    this.listeyiCiz();
     this.araclar.setVisible(false);
 
     if (this.benCizerim) {
@@ -278,10 +284,8 @@ export class CizTahmin extends Phaser.Scene {
     yerlestir(this.rolYazi, D.rol, 36);
     yerlestir(this.sureYazi, D.sure, 64);
     yerlestir(this.puanYazi, D.puan, 32);
-    yerlestir(this.tahminYazi, D.tahmin, 28);
     this.kelimeYazi.setPosition(...D.kelime).setWordWrapWidth(D.kelimeGenislik);
     this.kelimeBoyutu(this.kelimeBoyut || 54);
-    this.tahminYazi.setText(this.tahminListesi.slice(-D.tahminSatir).join('\n'));
 
     const araclarGorunur = this.araclar.visible;
     this.araclar.destroy();
@@ -295,6 +299,7 @@ export class CizTahmin extends Phaser.Scene {
   // Geniş ekranda tahmin kutusu sağ panele, puanın altına oturur.
   // Dar ekranda (telefon) CSS ile ekranın altında kalır.
   formuYerlestir() {
+    this.listeyiYerlestir();
     const form = this.dom?.querySelector('.tahmin-form');
     if (!form) return;
     if (this.dikey || window.innerWidth < 700) {
@@ -304,7 +309,7 @@ export class CizTahmin extends Phaser.Scene {
     const k = this.game.canvas.getBoundingClientRect();
     const olcek = k.width / this.scale.width;
     form.style.left = `${k.left + (this.D.puan[0] - 250) * olcek}px`;
-    form.style.top = `${k.top + 600 * olcek}px`;
+    form.style.top = `${k.top + this.D.form * olcek}px`;
     form.style.width = `${500 * olcek}px`;
     form.style.bottom = 'auto';
     form.style.transform = 'none';
@@ -322,9 +327,47 @@ export class CizTahmin extends Phaser.Scene {
     }
   }
 
-  tahminEkle(metin) {
-    this.tahminListesi.push(metin.slice(0, 30));
-    this.tahminYazi.setText(this.tahminListesi.slice(-this.D.tahminSatir).join('\n'));
+  tahminEkle(metin, benMi = true) {
+    this.tahminListesi.push({ metin: metin.slice(0, 30), benMi });
+    this.listeyiCiz();
+  }
+
+  // Tahminler küçük balonlar halinde; en yenisi başta ve vurgulu.
+  // Sığmayan eski tahminler alttan taşar ve gizlenir.
+  listeyiCiz() {
+    const kutu = this.listeKutu;
+    if (!kutu) return;
+    kutu.replaceChildren();
+    if (!this.tahminListesi.length) return;
+    const baslik = document.createElement('div');
+    baslik.className = 'tahmin-baslik';
+    baslik.textContent = t('tahminler', { n: this.tahminListesi.length });
+    const satir = document.createElement('div');
+    satir.className = 'tahmin-balonlar';
+    [...this.tahminListesi].reverse().slice(0, 12).forEach((g, i) => {
+      const b = document.createElement('span');
+      b.className = `tahmin-balon ${g.benMi ? 'ben' : 'o'}${i === 0 ? ' yeni' : ''}`;
+      const kim = document.createElement('b');
+      kim.textContent = g.benMi ? t('sen') : this.partnerAdi;
+      b.append(kim, document.createTextNode(g.metin));
+      satir.append(b);
+    });
+    kutu.append(baslik, satir);
+  }
+
+  // Listeyi oyun alanındaki kendi bölgesine oturt (tuvalin ve araçların üstüne binmez)
+  listeyiYerlestir() {
+    const kutu = this.listeKutu;
+    if (!kutu || !this.game?.canvas) return;
+    const k = this.game.canvas.getBoundingClientRect();
+    const olcek = k.width / this.scale.width;
+    const [x, y, g, h0] = this.D.liste;
+    // Geniş ekranda tahmin eden tarafta araç çubuğu yok: liste aşağı kadar uzayabilir
+    const h = !this.dikey && !this.benCizerim ? 330 : h0;
+    kutu.style.left = `${k.left + (x - g / 2) * olcek}px`;
+    kutu.style.top = `${k.top + y * olcek}px`;
+    kutu.style.width = `${g * olcek}px`;
+    kutu.style.height = `${h * olcek}px`;
   }
 
   kalanSaniye() {
@@ -393,6 +436,7 @@ export class CizTahmin extends Phaser.Scene {
 
   tamamlandi() {
     this.durum = 'bitti';
+    this.listeKutu?.replaceChildren();
     this.sonucYazi?.destroy();
     this.dom.innerHTML = '';
     const ben = this.puanlar[this.benimId];
@@ -452,7 +496,7 @@ export class CizTahmin extends Phaser.Scene {
     } else if (tip === 'c_temizle') {
       this.tuvalTemizle(false);
     } else if (tip === 'c_tahmin' && this.benCizerim) {
-      this.tahminEkle(`${this.partnerAdi}: ${v.metin}`);
+      this.tahminEkle(v.metin, false);
     } else if (tip === 'c_dogru' && v.tur === this.tur) {
       this.turBitti(true, v.gecen, this.partnerId);
     } else if (tip === 'c_sure' && v.tur === this.tur) {

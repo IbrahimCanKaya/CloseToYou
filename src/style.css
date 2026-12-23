@@ -1464,3 +1464,64 @@ body.odada #sesKontrol {
 .yildiz-kazanc:empty {
   display: none;
 }
+
+/* Çiz-Tahmin Et: tahmin balonları */
+.tahmin-liste {
+  position: fixed;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tahmin-baslik {
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: #c8b6e2;
+  text-align: center;
+  flex: none;
+}
+.tahmin-balonlar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: flex-start;
+  gap: 6px;
+  overflow: hidden;
+  min-height: 0;
+}
+.tahmin-balon {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  max-width: 100%;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 14px;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #fff4e6;
+  background: rgba(200, 182, 226, 0.14);
+  border: 1px solid rgba(200, 182, 226, 0.25);
+}
+.tahmin-balon b {
+  font-weight: 700;
+  font-size: 11px;
+  opacity: 0.75;
+}
+.tahmin-balon.ben {
+  background: rgba(189, 224, 254, 0.12);
+  border-color: rgba(189, 224, 254, 0.28);
+}
+.tahmin-balon.yeni {
+  background: rgba(244, 194, 215, 0.24);
+  border-color: rgba(244, 194, 215, 0.6);
+  animation: tahminGeldi 0.25s ease-out;
+}
+@keyframes tahminGeldi {
+  from { transform: scale(0.8); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
