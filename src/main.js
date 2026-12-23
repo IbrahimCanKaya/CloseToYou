@@ -13,6 +13,7 @@ import {
   fotografSil,
 } from './album.js';
 import { avatar, profilKaldir, profilSikayet, profilYukle } from './profil.js';
+import { efektAcKapa, muzikAcKapa, muzikKis, sesAyarlari, sesCal } from './ses.js';
 import { OZEL_SORU_SINIRI, SIK_UZUNLUK, SORU_UZUNLUK, ozelSoruEkle, ozelSoruSil, ozelSorulariListele } from './ozelSorular.js';
 
 // Oda açıkken arka plandaki gökyüzü durdurulur, böylece tek oyun çizilir ve takılma olmaz
@@ -26,8 +27,46 @@ let sonEkran = null; // dil değişince aynı ekranı yeniden çizmek için
 // Yardımcılar
 // ---------------------------------------------------------
 
+// Ses düğmeleri: her ekranda sabit (müzik ve efekt ayrı ayrı açılıp kapanır)
+const sesKontrol = document.createElement('div');
+sesKontrol.id = 'sesKontrol';
+sesKontrol.innerHTML = `<button id="muzikBtn">🎵</button><button id="efektBtn">🔊</button>`;
+document.body.append(sesKontrol);
+function sesDugmeleriniGuncelle() {
+  const a = sesAyarlari();
+  const m = document.getElementById('muzikBtn');
+  const e = document.getElementById('efektBtn');
+  m.classList.toggle('kapali', !a.muzik);
+  e.classList.toggle('kapali', !a.efekt);
+  e.textContent = a.efekt ? '🔊' : '🔇';
+  m.setAttribute('aria-pressed', String(a.muzik));
+  e.setAttribute('aria-pressed', String(a.efekt));
+  m.title = t('muzik');
+  e.title = t('efektler');
+  m.setAttribute('aria-label', t('muzik'));
+  e.setAttribute('aria-label', t('efektler'));
+}
+document.getElementById('muzikBtn').onclick = () => {
+  muzikAcKapa();
+  sesDugmeleriniGuncelle();
+};
+document.getElementById('efektBtn').onclick = () => {
+  efektAcKapa();
+  sesDugmeleriniGuncelle();
+  sesCal('tik');
+};
+sesDugmeleriniGuncelle();
+
+// Bütün düğmelerde hafif bir tık sesi
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button, label.dugme');
+  if (b && !b.disabled && !sesKontrol.contains(b)) sesCal('tik');
+});
+
 function ciz(html, ekranFonksiyonu) {
   clearInterval(bekleyici);
+  document.body.classList.remove('odada');
+  sesDugmeleriniGuncelle(); // dil değişince başlıklar da değişsin
   bekleyici = null;
   sonEkran = ekranFonksiyonu;
   ekranAdi = '';
@@ -377,6 +416,7 @@ async function yildizlariGoster(ciftId) {
 
   const sahne = await gokyuzuHazir;
   sahne.ciftYildizlariniCiz(yildizlar, yeniYildizId);
+  if (yeniYildizId) setTimeout(() => sesCal('yildiz'), 350); // yeni yıldız gökyüzüne gelirken
 
   const metin = document.getElementById('yildizMetni');
   if (metin) {
@@ -498,6 +538,7 @@ function resimSecimi(oyun, liste) {
 function davetGoster(oyun, tohum, foto = null) {
   const alan = document.getElementById('davetAlani');
   if (!alan) return;
+  sesCal('davet');
   alan.innerHTML = `
     <div class="davet">
       <p id="davetMetni"></p>
@@ -993,6 +1034,8 @@ async function odaAc(oyun, tohum, foto = null) {
   ekranAdi = 'oda';
   sonEkran = null;
   ekran.innerHTML = `<button class="cik-btn" id="odaCikBtn">${t('odadanCik')}</button>`;
+  document.body.classList.add('odada'); // ses düğmeleri sol üste, sohbetin yanına
+  muzikKis(true);
   document.getElementById('odaCikBtn').onclick = () => odadanCik(true);
 
   // Oyun kodu sadece gerektiğinde yüklenir
@@ -1089,6 +1132,7 @@ function tekrarIstegiGeldi({ oyun, tohum, foto = null }) {
   if (ekranAdi !== 'bitis' && ekranAdi !== 'oda') return;
   tekrar.partnerTohum = tohum;
   tekrar.partnerFoto = foto;
+  if (ekranAdi === 'bitis' && !tekrar.benimTohum) sesCal('davet');
   // İkimiz aynı anda bastıysak: iki taraf da küçük tohumu (ve onun fotoğrafını) seçer, ek mesaj gerekmez
   if (ekranAdi === 'bitis' && tekrar.benimTohum) {
     return tekrar.benimTohum < tohum
@@ -1142,6 +1186,7 @@ async function odadanCik(partnereHaberVer) {
   odaDurumu?.kapat();
   odaDurumu = null;
   gokyuzu.resume();
+  muzikKis(false);
   await anaEkran(aktifCiftId);
 }
 

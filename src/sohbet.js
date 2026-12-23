@@ -1,3 +1,4 @@
+import { sesCal } from './ses.js';
 import { supabase } from './supabase.js';
 import { t } from './dil.js';
 
@@ -49,6 +50,7 @@ export function sohbetiBaslat({ kanal, benimId, partnerAdi, ciftId }) {
     if (tip !== 'sohbet') return;
     mesajEkle(veri, false);
     if (!durum.acik) {
+      sesCal('mesaj');
       durum.okunmamis++;
       rozetGuncelle();
     }

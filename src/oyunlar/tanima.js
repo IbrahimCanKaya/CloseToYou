@@ -3,6 +3,7 @@ import { t, dil } from '../dil.js';
 import { TANIMA_SORULARI } from './sorular.js';
 import { ozelSorulariListele } from '../ozelSorular.js';
 import { kalpBirlesmesi, bekle } from '../efektler.js';
+import { sesCal } from '../ses.js';
 
 const SORU_SAYISI = 10;
 const GOSTERIM = 2600; // cevaplar açıldıktan sonra sonraki soruya geçmeden önceki süre (ms)
@@ -250,6 +251,7 @@ export class Tanima extends Phaser.Scene {
       btn.classList.toggle('yanlis-tahmin', s === tahmin && !bildi);
     });
     const kutu = this.dom.querySelector('.tanima-durum');
+    sesCal(bildi ? 'dogru' : 'yanlis');
     kutu.classList.add(bildi ? 'iyi' : 'kotu');
     if (bildi) kutu.textContent = benim ? t('seniBildi', { ad: this.partnerAdi }) : t('bildin');
     else kutu.textContent = benim ? t('seniBilemedi', { ad: this.partnerAdi }) : t('bilemedin');
@@ -261,6 +263,7 @@ export class Tanima extends Phaser.Scene {
       if (!this.dom) return;
       if (i + 1 >= SORU_SAYISI) return this.sonuc();
       this.simdiki = i + 1;
+      sesCal('tur');
       this.soruyuCiz();
       // Partner bu soruyu bizden önce cevapladıysa durumu göster
       this.ikisiHazirMi();

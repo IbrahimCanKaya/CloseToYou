@@ -3,6 +3,7 @@ import { RENK } from '../gokyuzu.js';
 import { t } from '../dil.js';
 import { puzzleResmiCiz } from './resim.js';
 import { fotografYukle } from './fotograf.js';
+import { sesCal } from '../ses.js';
 import { kenarHaritasi, parcaTuvali } from './parca.js';
 import { kalpBirlesmesi, bekle } from '../efektler.js';
 
@@ -262,6 +263,7 @@ export class Puzzle extends Phaser.Scene {
       if (p.sahip === 'partner' || p.yerinde) return;
       p.sahip = 'ben';
       p.setDepth(500).setScale(1.04);
+      sesCal('al');
       this.kanal.gonder('p_tut', { i: p.no });
     });
 
@@ -281,6 +283,7 @@ export class Puzzle extends Phaser.Scene {
 
       if (Phaser.Math.Distance.Between(p.x, p.y, p.hedefX, p.hedefY) < MIKNATIS) {
         this.yerlestir(p);
+        sesCal('yerlesti');
         this.kanal.gonder('p_yerlesti', { i: p.no });
       } else {
         this.kanal.gonder('p_birak', { i: p.no, ...this.ortak(p) });
@@ -328,6 +331,7 @@ export class Puzzle extends Phaser.Scene {
       p.sahip = null;
       p.clearTint().setAlpha(1);
       this.yerlestir(p);
+      sesCal('yerlestiPartner');
     }
   }
 

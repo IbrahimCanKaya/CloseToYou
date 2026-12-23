@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { sesCal } from '../ses.js';
 import { t, dil } from '../dil.js';
 import { KELIMELER, sadelestir } from './kelimeler.js';
 import { kalpBirlesmesi, bekle } from '../efektler.js';
@@ -170,6 +171,7 @@ export class CizTahmin extends Phaser.Scene {
 
   turBaslat(tur) {
     this.tur = tur;
+    sesCal('tur');
     this.durum = 'secim';
     this.kelime = null;
     this.tahminListesi = [];
@@ -349,6 +351,7 @@ export class CizTahmin extends Phaser.Scene {
     this.dom.innerHTML = '';
     this.kelimeYazi.setText(this.kelime[dil()]);
 
+    sesCal(bulundu ? 'dogru' : 'yanlis');
     const satirlar = [];
     if (!bulundu) {
       satirlar.push(t('sureDoldu', { kelime: this.kelime[dil()] }));
@@ -411,6 +414,11 @@ export class CizTahmin extends Phaser.Scene {
     if (this.durum !== 'cizim') return;
 
     const kalan = this.kalanSaniye();
+    // Son 10 saniyede her saniye tik tak
+    if (kalan <= 10 && kalan > 0 && kalan !== this.sonTik) {
+      this.sonTik = kalan;
+      sesCal('sayac');
+    }
     this.sureYazi.setText(String(kalan));
     this.sureYazi.setColor(kalan <= 10 ? '#f4a6c4' : '#bde0fe');
 

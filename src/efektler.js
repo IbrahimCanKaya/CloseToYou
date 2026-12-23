@@ -1,3 +1,4 @@
+import { sesCal } from './ses.js';
 import Phaser from 'phaser';
 import { kalpYolu } from './oyunlar/resim.js';
 
@@ -102,6 +103,7 @@ function dokulariHazirla(sahne) {
 // ışık patlaması ve kalp yağmuruyla atmaya başlar.
 export function kalpBirlesmesi(sahne, x, y, bitince) {
   dokulariHazirla(sahne);
+  bekle(sahne, 650, () => sesCal('kalp')); // iki yarım kalp buluşurken
   const D = 3000; // efektin derinliği (her şeyin üstünde)
   const pembe = 0xf4a6c4;
   const mavi = 0xbde0fe;
