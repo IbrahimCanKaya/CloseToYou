@@ -1347,3 +1347,18 @@ label.dugme.kapali {
     height: 28px;
   }
 }
+
+/* Fotoğraf varken sadece fotoğraf: renkli zemin ve pembe-mavi halka yok, ince sade kenarlık */
+.avatar.foto {
+  background: none;
+}
+
+.profil-dugme.foto {
+  background: none;
+  padding: 0;
+}
+
+.profil-dugme.foto .avatar,
+.profil-onizleme .avatar.foto {
+  border: 2px solid rgba(255, 244, 230, 0.35);
+}

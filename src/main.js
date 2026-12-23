@@ -344,6 +344,7 @@ async function anaEkran(ciftId, profilBilgisi) {
   document.getElementById('siralamaBtn').onclick = () => liderlikEkrani('hafta');
   const profilBtn = document.getElementById('profilBtn');
   profilBtn.append(avatar(profilYolu, ciftAdi(), 'buyuk'));
+  profilBtn.classList.toggle('foto', !!profilYolu);
   if (!profilYolu) profilBtn.append(Object.assign(document.createElement('span'), { className: 'profil-arti', textContent: '+' }));
   profilBtn.onclick = () => profilEkrani();
   document.getElementById('albumBtn').onclick = () => albumEkrani();

@@ -67,6 +67,7 @@ export function avatar(yol, ciftAdi, sinif = '') {
   kutu.className = `avatar ${sinif}`.trim();
   const adres = profilAdresi(yol);
   if (adres) {
+    kutu.classList.add('foto'); // fotoğraf varken renkli zemin ve halka olmasın
     const img = document.createElement('img');
     img.src = adres;
     img.alt = '';
@@ -74,6 +75,7 @@ export function avatar(yol, ciftAdi, sinif = '') {
     // Fotoğraf yüklenemezse baş harflere dön
     img.onerror = () => {
       img.remove();
+      kutu.classList.remove('foto');
       kutu.textContent = basHarfler(ciftAdi);
     };
     kutu.append(img);
