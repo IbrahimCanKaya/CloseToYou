@@ -1542,3 +1542,14 @@ body.odada #sesKontrol {
   padding: 10px 16px;
   flex: none;
 }
+
+/* Yatay telefon gibi alçak ekranlarda kanal daha sıkı */
+@media (max-height: 500px) {
+  .tahmin-kanal { border-radius: 12px; }
+  .tahmin-kanal-baslik { padding: 3px 10px; font-size: 10px; }
+  .tahmin-kanal-govde { padding: 3px 10px 4px; font-size: 12px; gap: 1px; line-height: 1.3; }
+  .kanal-satir.dogru, .kanal-satir.bilgi { font-size: 11px; }
+  .tahmin-kanal-alt { padding: 4px; }
+  .tahmin-kanal .tahmin-form input { padding: 5px 10px; font-size: 16px; }
+  .tahmin-kanal .tahmin-form button { padding: 5px 10px; font-size: 13px; }
+}

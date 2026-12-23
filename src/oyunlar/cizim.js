@@ -151,8 +151,20 @@ export class CizTahmin extends Phaser.Scene {
     document.getElementById('ekran').append(this.listeKutu);
 
     this.dinlemeyiBirak = this.kanal.dinle((tip, veri) => this.mesajAl(tip, veri));
-    this.yeniBoyut = () => this.formuYerlestir();
+    // Ekran dönünce oyun alanı yeni boyuta biraz gecikmeyle geçer. Kanalı her seferinde
+    // oyun alanının gerçek yerine göre yeniden yerleştir (döndürme, klavye, pencere boyutu).
+    this.yeniBoyut = () => {
+      this.formuYerlestir();
+      requestAnimationFrame(() => this.listeyiYerlestir());
+      clearTimeout(this.gecikmeli);
+      this.gecikmeli = setTimeout(() => this.listeyiYerlestir(), 700);
+    };
     window.addEventListener('resize', this.yeniBoyut);
+    this.scale.on('resize', this.yeniBoyut);
+    if (window.ResizeObserver) {
+      this.boyutGozcusu = new ResizeObserver(() => this.listeyiYerlestir());
+      this.boyutGozcusu.observe(this.game.canvas);
+    }
     this.events.once('shutdown', () => this.temizle());
     this.events.once('destroy', () => this.temizle());
 
@@ -163,6 +175,9 @@ export class CizTahmin extends Phaser.Scene {
 
   temizle() {
     window.removeEventListener('resize', this.yeniBoyut);
+    this.scale.off('resize', this.yeniBoyut);
+    this.boyutGozcusu?.disconnect();
+    clearTimeout(this.gecikmeli);
     this.dom?.remove();
     this.dom = null;
     this.listeKutu?.remove();
