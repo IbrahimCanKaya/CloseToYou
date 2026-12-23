@@ -884,3 +884,300 @@ label.dugme.kapali {
     padding: 10px;
   }
 }
+
+/* ---------------------------------------------------------
+   HTML ile çizilen oyunlar (Beni Ne Kadar Tanıyorsun...)
+   --------------------------------------------------------- */
+.oyun-dom {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  padding: 72px 16px 16px; /* üstte "Odadan çık" ve sohbet düğmelerine yer */
+  overflow-y: auto;
+  pointer-events: none;
+}
+
+.oyun-dom > * {
+  pointer-events: auto;
+}
+
+.tanima-kart {
+  max-width: 560px;
+  margin: auto;
+  gap: 14px;
+  transition: opacity 0.4s, transform 0.4s;
+}
+
+.tanima-kart.gizle {
+  opacity: 0;
+  transform: translateY(30px);
+  pointer-events: none;
+}
+
+.tanima-ust {
+  display: flex;
+  justify-content: space-between;
+  color: var(--lavanta);
+  font-weight: 700;
+}
+
+.tanima-puan {
+  color: var(--pembe);
+}
+
+.tanima-ilerleme {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+}
+
+.tanima-ilerleme i {
+  width: 22px;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 244, 230, 0.15);
+}
+
+.tanima-ilerleme i.simdi {
+  background: var(--lavanta);
+}
+
+.tanima-ilerleme i.dogru {
+  background: var(--pembe);
+}
+
+.tanima-ilerleme i.yanlis {
+  background: rgba(255, 244, 230, 0.35);
+}
+
+.tanima-etiket {
+  margin: 6px 0 0;
+  font-size: 0.85rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--lavanta);
+}
+
+.tanima-etiket.sen {
+  color: var(--pembe);
+}
+
+.tanima-etiket.o {
+  color: var(--mavi);
+}
+
+.tanima-soru {
+  font-size: 1.45rem;
+  line-height: 1.3;
+}
+
+.tanima-siklar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.tanima-sik {
+  min-height: 64px;
+  padding: 12px;
+  border-radius: 18px;
+  background: rgba(255, 244, 230, 0.08);
+  color: var(--krem);
+  border: 2px solid rgba(200, 182, 226, 0.35);
+  line-height: 1.25;
+}
+
+.tanima-sik:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.tanima-sik.secili {
+  opacity: 1;
+  border-color: var(--lavanta);
+  background: rgba(200, 182, 226, 0.22);
+}
+
+.tanima-sik.gercek {
+  opacity: 1;
+  border-color: var(--pembe);
+  background: var(--pembe);
+  color: var(--gece);
+}
+
+.tanima-sik.yanlis-tahmin {
+  opacity: 1;
+  border-color: var(--mavi);
+  border-style: dashed;
+}
+
+.tanima-durum {
+  min-height: 1.4em;
+  margin: 0;
+  font-weight: 700;
+  color: var(--lavanta);
+}
+
+.tanima-durum.iyi {
+  color: var(--pembe);
+  font-size: 1.15rem;
+}
+
+.tanima-buyuk {
+  font-size: 4.5rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--pembe);
+}
+
+.tanima-buyuk small {
+  font-size: 1.6rem;
+  color: var(--lavanta);
+}
+
+@media (max-height: 500px) {
+  .oyun-dom {
+    padding-top: 56px;
+  }
+
+  .tanima-kart {
+    max-width: 680px;
+    gap: 8px;
+  }
+
+  .tanima-soru {
+    font-size: 1.15rem;
+  }
+
+  .tanima-siklar {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .tanima-sik {
+    min-height: 52px;
+    padding: 8px;
+    font-size: 0.9rem;
+  }
+}
+
+/* Oyun düğmeleri ızgarada: dikte 2, yatayda 3 sütun; tek kalan sonuncu tam genişlik */
+.oyunlar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.oyunlar .oyun-kart {
+  min-height: 64px;
+  padding: 10px 8px;
+  line-height: 1.2;
+}
+
+.oyunlar .oyun-kart:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+@media (max-height: 500px) {
+  .oyunlar {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .oyunlar .oyun-kart {
+    min-height: 52px;
+  }
+
+  .oyunlar .oyun-kart:last-child:nth-child(odd) {
+    grid-column: auto;
+  }
+}
+
+/* Sorularım ekranı */
+.soru-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sik-izgara {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.sik-izgara input {
+  padding: 11px 12px;
+  font-size: 0.95rem;
+}
+
+.soru-listesi {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 32vh;
+  overflow-y: auto;
+  text-align: left;
+}
+
+.soru-satir {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(255, 244, 230, 0.06);
+}
+
+.soru-satir > div {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.soru-satir small {
+  color: var(--lavanta);
+}
+
+.soru-sil {
+  width: auto;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 10px;
+  background: rgba(255, 244, 230, 0.1);
+  color: var(--krem);
+}
+
+.soru-sil.emin {
+  background: #e0607e;
+  font-size: 0.85rem;
+}
+
+.soru-listesi .liste-bilgi {
+  padding: 10px;
+  text-align: center;
+  color: var(--lavanta);
+}
+
+@media (max-height: 500px) {
+  .kart.sorular .alt:not(.kucuk) {
+    display: none;
+  }
+
+  .sik-izgara {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .soru-listesi {
+    max-height: 26vh;
+  }
+}
+
+.tanima-secimi .davet-butonlar {
+  flex-direction: column;
+}

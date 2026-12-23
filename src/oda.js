@@ -5,6 +5,7 @@ const SAHNELER = {
   test: () => import('./oyunlar/test.js').then((m) => m.TestOda),
   puzzle: () => import('./oyunlar/puzzle.js').then((m) => m.Puzzle),
   cizim: () => import('./oyunlar/cizim.js').then((m) => m.CizTahmin),
+  tanima: () => import('./oyunlar/tanima.js').then((m) => m.Tanima),
 };
 
 // ayarlar: { kanal, benimId, partnerId, partnerAdi, tohum, bitti(sureMs, ozet) }

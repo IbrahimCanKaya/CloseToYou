@@ -12,6 +12,7 @@ import {
   fotografEkle,
   fotografSil,
 } from './album.js';
+import { OZEL_SORU_SINIRI, SIK_UZUNLUK, SORU_UZUNLUK, ozelSoruEkle, ozelSoruSil, ozelSorulariListele } from './ozelSorular.js';
 
 // Oda açıkken arka plandaki gökyüzü durdurulur, böylece tek oyun çizilir ve takılma olmaz
 const gokyuzu = baslatGokyuzu('oyun');
@@ -268,6 +269,7 @@ let bekleyenDavet = null; // ana ekran dışındayken gelen davet
 const OYUNLAR = [
   { id: 'puzzle', ad: 'oyunPuzzle', hazir: true },
   { id: 'cizim', ad: 'oyunCizim', hazir: true },
+  { id: 'tanima', ad: 'oyunTanima', hazir: true },
 ];
 
 async function anaEkran(ciftId) {
@@ -394,6 +396,7 @@ function oyunAdi(id) {
 }
 
 async function davetEt(oyun) {
+  if (oyun === 'tanima') return tanimaSecimi();
   // Premium çift puzzle'ı albümündeki bir fotoğrafla da oynayabilir
   if (oyun === 'puzzle' && premium) {
     const alan = document.getElementById('davetAlani');
@@ -417,6 +420,36 @@ function davetGonder(oyun, foto) {
   const alan = document.getElementById('davetAlani');
   alan.innerHTML = '<p class="bekleniyor"></p>';
   alan.firstChild.textContent = t('davetGonderildi', { ad: partnerAdi });
+}
+
+// "Beni Ne Kadar Tanıyorsun?" davetinden önce: davet et ya da kendi sorularını yaz
+async function tanimaSecimi() {
+  const alan = document.getElementById('davetAlani');
+  alan.innerHTML = `<p class="bekleniyor">${t('bekleyin')}</p>`;
+  let liste = [];
+  try {
+    liste = await ozelSorulariListele(aktifCiftId);
+  } catch {
+    /* sorular yüklenemezse yine de davet edilebilir */
+  }
+  if (ekranAdi !== 'ana') return;
+  const benim = liste.filter((q) => q.yazan === benimId).length;
+  const onun = liste.length - benim;
+  alan.innerHTML = `
+    <div class="davet tanima-secimi">
+      <p>${t('tanimaSecimBaslik')}</p>
+      <p class="alt kucuk" id="ozelBilgi"></p>
+      <div class="davet-butonlar">
+        <button id="tanimaDavetBtn">${t('davetEt')}</button>
+        <button id="sorularimBtn" class="ikincil">${t('sorularim', { n: benim })}</button>
+      </div>
+      <button id="vazgecBtn" class="metin-btn">${t('vazgec')}</button>
+    </div>
+  `;
+  if (onun) document.getElementById('ozelBilgi').textContent = t('ozelBilgi', { ad: partnerAdi, n: onun });
+  document.getElementById('tanimaDavetBtn').onclick = () => davetGonder('tanima', null);
+  document.getElementById('sorularimBtn').onclick = () => sorularEkrani();
+  document.getElementById('vazgecBtn').onclick = () => (alan.innerHTML = '');
 }
 
 // Puzzle davetinden önce: rastgele fotoğraf mı, albümden bir fotoğraf mı?
@@ -479,7 +512,7 @@ function davetGoster(oyun, tohum, foto = null) {
 // Ana ekran ve oda dışındaki genel mesajlar
 function anaMesajlar(tip, veri) {
   if (tip === 'davet' && ekranAdi === 'ana') davetGoster(veri.oyun, veri.tohum, veri.foto);
-  if (tip === 'davet' && (ekranAdi === 'liderlik' || ekranAdi === 'album')) bekleyenDavet = veri;
+  if (tip === 'davet' && ['liderlik', 'album', 'sorular'].includes(ekranAdi)) bekleyenDavet = veri;
   if (tip === 'ret' || tip === 'odadanCikti') bekleyenDavet = null;
   if (tip === 'kabul' && ekranAdi === 'ana') odaAc(veri.oyun, veri.tohum, veri.foto);
   if (tip === 'ret' && ekranAdi === 'ana') {
@@ -494,6 +527,122 @@ function anaMesajlar(tip, veri) {
       document.getElementById('hata').textContent = t('partnerCikti', { ad: partnerAdi });
     });
   }
+}
+
+// ---------------------------------------------------------
+// Sorularım: "Beni Ne Kadar Tanıyorsun?" için kendi soruları
+// ---------------------------------------------------------
+
+async function sorularEkrani() {
+  ciz(
+    `
+    <h2>${t('sorularimBaslik')}</h2>
+    <p class="alt" id="sorularAciklama"></p>
+    <form id="soruForm" class="soru-form">
+      <input id="soruMetni" maxlength="${SORU_UZUNLUK}" placeholder="${t('soruYaz')}" autocomplete="off" />
+      <div class="sik-izgara">
+        ${[1, 2, 3, 4]
+          .map(
+            (n) =>
+              `<input class="sik-girdi" maxlength="${SIK_UZUNLUK}" placeholder="${t(n <= 2 ? 'sikN' : 'sikIstege', { n })}" autocomplete="off" />`,
+          )
+          .join('')}
+      </div>
+      <button id="soruEkleBtn" type="submit">${t('soruEkle')}</button>
+    </form>
+    <p id="hata" class="hata"></p>
+    <p id="soruSayi" class="alt kucuk"></p>
+    <ul id="soruListesi" class="soru-listesi"><li class="liste-bilgi">${t('bekleyin')}</li></ul>
+    <p id="partnerSoru" class="alt kucuk"></p>
+    <button id="geriBtn" class="ikincil">${t('geri')}</button>
+  `,
+    sorularEkrani,
+  );
+  ekranAdi = 'sorular';
+  ekran.querySelector('.kart').classList.add('sorular');
+  document.getElementById('sorularAciklama').textContent = t('sorularimAciklama', { ad: partnerAdi });
+  document.getElementById('geriBtn').onclick = () => anaEkran(aktifCiftId);
+
+  let benimkiler = [];
+  const yenile = async () => {
+    let liste = [];
+    try {
+      liste = await ozelSorulariListele(aktifCiftId);
+    } catch (hata) {
+      hataGoster(hata);
+    }
+    if (ekranAdi !== 'sorular') return;
+    benimkiler = liste.filter((q) => q.yazan === benimId).reverse(); // en yeni üstte
+    const onun = liste.length - benimkiler.length;
+    document.getElementById('soruSayi').textContent = t('soruSayi', { n: benimkiler.length, max: OZEL_SORU_SINIRI });
+    document.getElementById('partnerSoru').textContent = onun ? t('partnerSoruSayisi', { ad: partnerAdi, n: onun }) : '';
+    document.getElementById('soruEkleBtn').disabled = benimkiler.length >= OZEL_SORU_SINIRI;
+    listeyiCiz();
+  };
+
+  const listeyiCiz = () => {
+    const ul = document.getElementById('soruListesi');
+    ul.innerHTML = '';
+    if (!benimkiler.length) {
+      ul.innerHTML = `<li class="liste-bilgi">${t('sorularimBos')}</li>`;
+      return;
+    }
+    for (const q of benimkiler) {
+      const li = document.createElement('li');
+      li.className = 'soru-satir';
+      const metin = document.createElement('div');
+      const baslik = document.createElement('strong');
+      baslik.textContent = q.soru; // kullanıcı metni: sadece textContent
+      const siklar = document.createElement('small');
+      siklar.textContent = q.siklar.join(' · ');
+      metin.append(baslik, siklar);
+      const sil = document.createElement('button');
+      sil.className = 'soru-sil';
+      sil.textContent = '×';
+      sil.setAttribute('aria-label', t('soruSil'));
+      sil.onclick = async () => {
+        if (!sil.classList.contains('emin')) {
+          sil.classList.add('emin');
+          sil.textContent = t('silEmin');
+          setTimeout(() => {
+            if (sil.isConnected && !sil.disabled) {
+              sil.classList.remove('emin');
+              sil.textContent = '×';
+            }
+          }, 3000);
+          return;
+        }
+        sil.disabled = true;
+        try {
+          await ozelSoruSil(q.id);
+          await yenile();
+        } catch (hata) {
+          hataGoster(hata);
+          sil.disabled = false;
+        }
+      };
+      li.append(metin, sil);
+      ul.append(li);
+    }
+  };
+
+  document.getElementById('soruForm').onsubmit = (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('soruEkleBtn');
+    islem(btn, async () => {
+      const temiz = (v) => v.trim().replace(/\s+/g, ' ');
+      const soru = temiz(document.getElementById('soruMetni').value);
+      const siklar = [...document.querySelectorAll('.sik-girdi')].map((g) => temiz(g.value)).filter(Boolean);
+      if (soru.length < 3 || siklar.length < 2) throw new Error(t('hataSoru'));
+      await ozelSoruEkle(aktifCiftId, benimId, soru, siklar);
+      document.getElementById('soruForm').reset();
+      document.getElementById('hata').textContent = '';
+      await yenile();
+      document.getElementById('soruMetni')?.focus();
+    });
+  };
+
+  await yenile();
 }
 
 // ---------------------------------------------------------
@@ -736,6 +885,7 @@ async function odaAc(oyun, tohum, foto = null) {
     partnerId,
     partnerAdi,
     tohum,
+    ciftId: aktifCiftId,
     fotoUrl,
     bitti: oyunBitti,
   });
