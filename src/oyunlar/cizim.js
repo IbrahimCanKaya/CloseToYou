@@ -82,6 +82,7 @@ export class CizTahmin extends Phaser.Scene {
     const { width } = this.scale;
     this.baslangic = Date.now();
     this.puanlar = { [this.benimId]: 0, [this.partnerId]: 0 };
+    this.bilinenTur = 0; // yıldız değeri için: kaç çizim bilindi
     this.tur = 0;
     this.durum = '';
     this.renk = 0;
@@ -352,6 +353,7 @@ export class CizTahmin extends Phaser.Scene {
     this.kelimeYazi.setText(this.kelime[dil()]);
 
     sesCal(bulundu ? 'dogru' : 'yanlis');
+    if (bulundu) this.bilinenTur++;
     const satirlar = [];
     if (!bulundu) {
       satirlar.push(t('sureDoldu', { kelime: this.kelime[dil()] }));
@@ -400,9 +402,9 @@ export class CizTahmin extends Phaser.Scene {
       .text(this.scale.width / 2, this.D.sonuc, sonuc, yaziStili(50, '#f4c2d7', true))
       .setOrigin(0.5)
       .setDepth(4000);
-    const ozet = `${t('sen')}: ${ben} · ${this.partnerAdi}: ${o}`;
+    const ozet = `${t('sen')}: ${ben} · ${this.partnerAdi}: ${o} · ${t('cizimBilinen', { n: this.bilinenTur, max: TUR_SAYISI })}`;
     kalpBirlesmesi(this, this.scale.width / 2, this.scale.height / 2 - 60, () =>
-      this.bittiBildir?.(Date.now() - this.baslangic, ozet),
+      this.bittiBildir?.(Date.now() - this.baslangic, ozet, this.bilinenTur),
     );
   }
 

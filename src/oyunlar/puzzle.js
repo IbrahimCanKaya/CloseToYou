@@ -7,9 +7,10 @@ import { sesCal } from '../ses.js';
 import { kenarHaritasi, parcaTuvali } from './parca.js';
 import { kalpBirlesmesi, bekle } from '../efektler.js';
 
-const IZGARA = 4; // 4x4 = 16 parça
+// Zorluk: kenar başına parça sayısı (kolay 4x4=16, orta 6x6=36, zor 8x8=64)
+// Yıldız değeri sunucuda belirlenir: kolay 1, orta 2, zor 3 (09_zorluk_yildiz.sql)
+export const ZORLUKLAR = { kolay: 4, orta: 6, zor: 8 };
 const TAHTA = 800; // tahtanın kenar uzunluğu (piksel)
-const PARCA = TAHTA / IZGARA;
 const MIKNATIS = 45; // doğru yere bu kadar yaklaşınca parça yerine oturur
 
 // İki düzen var: yatay (1920x1080, parçalar tahtanın sağında) ve
@@ -37,6 +38,9 @@ export class Puzzle extends Phaser.Scene {
     this.partnerId = ayarlar.partnerId;
     this.tohum = String(ayarlar.tohum);
     this.fotoUrl = ayarlar.fotoUrl || null; // albümden seçilen fotoğraf
+    this.zorluk = ZORLUKLAR[ayarlar.zorluk] ? ayarlar.zorluk : 'kolay';
+    this.izgara = ZORLUKLAR[this.zorluk];
+    this.parca = TAHTA / this.izgara; // bir parçanın kenarı (piksel)
     this.bittiBildir = ayarlar.bitti;
     this.dikey = !!ayarlar.dikey;
     this.L = this.dikey ? DIKEY : YATAY;
@@ -133,6 +137,8 @@ export class Puzzle extends Phaser.Scene {
     // Fotoğraf iki tarafta da yüklenemediyse ikisi de aynı çizim resme geçer.
     const rastgele = new Phaser.Math.RandomDataGenerator([this.tohum]);
     const resim = foto || puzzleResmiCiz(TAHTA, rastgele);
+    const IZGARA = this.izgara;
+    const PARCA = this.parca;
     const harita = kenarHaritasi(IZGARA, rastgele);
 
     // Önizleme dokusu (sabit nesneler ve düzen değişince yeniden çizilir)
@@ -140,11 +146,14 @@ export class Puzzle extends Phaser.Scene {
     this.textures.addCanvas('puzzleOnizleme', resim);
     this.sabitleriCiz();
 
-    // Parçaların karışık başlangıç yerleri (ortak = yatay düzen koordinatı)
+    // Parçaların karışık başlangıç yerleri: tepsiye eşit aralıklı ızgara (ortak = yatay düzen koordinatı)
     const yuvalar = [];
+    const T = YATAY.tepsi;
+    const adimX = (T.x1 - T.x0 - 120) / IZGARA;
+    const adimY = (T.y1 - T.y0 - 80) / IZGARA;
     for (let s = 0; s < IZGARA; s++) {
       for (let k = 0; k < IZGARA; k++) {
-        yuvalar.push({ x: 1080 + k * 205 + PARCA / 2, y: YATAY.tahtaY + s * 205 + PARCA / 2 });
+        yuvalar.push({ x: T.x0 + 60 + (k + 0.5) * adimX, y: T.y0 + 40 + (s + 0.5) * adimY });
       }
     }
     rastgele.shuffle(yuvalar);
@@ -158,7 +167,13 @@ export class Puzzle extends Phaser.Scene {
       this.textures.addCanvas(ad, parcaTuvali(resim, satir, sutun, PARCA, IZGARA, harita));
 
       const yuva = yuvalar[i];
-      const bas = this.yerel({ x: yuva.x + rastgele.between(-12, 12), y: yuva.y + rastgele.between(-12, 12) });
+      // Dağınık dursun: her parça yuvasından rastgele kayar (iki tarafta aynı tohum = aynı dağılım)
+      const kayX = Math.round(adimX * 0.3);
+      const kayY = Math.round(adimY * 0.3);
+      const bas = this.yerel({
+        x: Phaser.Math.Clamp(yuva.x + rastgele.between(-kayX, kayX), T.x0 + 40, T.x1 - 40),
+        y: Phaser.Math.Clamp(yuva.y + rastgele.between(-kayY, kayY), T.y0 + 40, T.y1 - 40),
+      });
       const p = this.add.image(bas.x, bas.y, ad);
       p.no = i;
       p.satir = satir;
@@ -237,8 +252,8 @@ export class Puzzle extends Phaser.Scene {
     this.L = dikey ? DIKEY : YATAY;
     this.sabitleriCiz();
     this.parcalar.forEach((p, i) => {
-      p.hedefX = this.L.tahtaX + p.sutun * PARCA + PARCA / 2;
-      p.hedefY = this.L.tahtaY + p.satir * PARCA + PARCA / 2;
+      p.hedefX = this.L.tahtaX + p.sutun * this.parca + this.parca / 2;
+      p.hedefY = this.L.tahtaY + p.satir * this.parca + this.parca / 2;
       this.tweens.killTweensOf(p);
       if (p.yerinde) p.setPosition(p.hedefX, p.hedefY).setScale(1);
       else if (konumlar[i]) {
@@ -384,7 +399,9 @@ export class Puzzle extends Phaser.Scene {
     this.bitti = true;
     const sure = Date.now() - this.baslangic;
     bekle(this, 500, () =>
-      kalpBirlesmesi(this, this.scale.width / 2, this.scale.height / 2 - 80, () => this.bittiBildir?.(sure)),
+      kalpBirlesmesi(this, this.scale.width / 2, this.scale.height / 2 - 80, () =>
+        this.bittiBildir?.(sure, t('puzzleOzet', { zorluk: t('zorluk_' + this.zorluk), n: this.izgara ** 2 })),
+      ),
     );
   }
 }

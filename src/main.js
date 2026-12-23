@@ -303,6 +303,7 @@ let premium = false; // çiftin premium üyeliği (biri alınca ikisine de açı
 let profilYolu = null; // çiftin ortak profil fotoğrafı (Storage yolu)
 let benimAdim = '';
 let yeniYildizId = null; // ana ekrana dönünce gelişi canlandırılacak yıldız
+let yeniYildizDeger = 1; // o yıldızın değeri (zor puzzle: 3)
 let yildizSozu = null; // yıldız kaydı sürüyorsa bitmesini beklemek için
 // Bitiş ekranındaki "tekrar oyna" durumu: kim istedi, partner gitti mi
 let tekrar = { benimTohum: null, partnerTohum: null, benimFoto: null, partnerFoto: null, partnerGitti: false };
@@ -393,7 +394,7 @@ async function anaEkran(ciftId, profilBilgisi) {
   durumuGuncelle(kanal.partnerCevrimici);
   // Sıralama ekranındayken gelen davet kaybolmasın
   if (bekleyenDavet) {
-    davetGoster(bekleyenDavet.oyun, bekleyenDavet.tohum, bekleyenDavet.foto);
+    davetGoster(bekleyenDavet.oyun, bekleyenDavet.tohum, bekleyenDavet.foto, bekleyenDavet.zorluk);
     bekleyenDavet = null;
   }
   ekran.querySelector('.kart').classList.add('ana');
@@ -409,7 +410,7 @@ async function yildizlariGoster(ciftId) {
   }
   const { data: yildizlar, error } = await supabase
     .from('yildizlar')
-    .select('id, oyun, x, y')
+    .select('id, oyun, x, y, deger')
     .eq('cift_id', ciftId)
     .order('id');
   if (error) return hataGoster(error);
@@ -420,10 +421,13 @@ async function yildizlariGoster(ciftId) {
 
   const metin = document.getElementById('yildizMetni');
   if (metin) {
+    const toplam = yildizlar.reduce((a, y) => a + (y.deger || 1), 0);
     metin.textContent = yeniYildizId
-      ? t('yildizEklendi')
-      : yildizlar.length
-        ? t('yildizSayisi', { n: yildizlar.length })
+      ? yeniYildizDeger > 1
+        ? t('yildizEklendiN', { n: yeniYildizDeger })
+        : t('yildizEklendi')
+      : toplam
+        ? t('yildizSayisi', { n: toplam })
         : t('ilkYildiz');
   }
   yeniYildizId = null;
@@ -449,26 +453,39 @@ function oyunAdi(id) {
 
 async function davetEt(oyun) {
   if (oyun === 'tanima') return tanimaSecimi();
-  // Premium çift puzzle'ı albümündeki bir fotoğrafla da oynayabilir
-  if (oyun === 'puzzle' && premium) {
-    const alan = document.getElementById('davetAlani');
-    alan.innerHTML = `<p class="bekleniyor">${t('bekleyin')}</p>`;
+  if (oyun === 'puzzle') {
+    // Premium çift puzzle'ı albümündeki bir fotoğrafla da oynayabilir
     let liste = [];
-    try {
-      liste = await albumListele(aktifCiftId);
-    } catch {
-      /* albüm açılamazsa rastgele fotoğrafla devam */
+    if (premium) {
+      const alan = document.getElementById('davetAlani');
+      alan.innerHTML = `<p class="bekleniyor">${t('bekleyin')}</p>`;
+      try {
+        liste = await albumListele(aktifCiftId);
+      } catch {
+        /* albüm açılamazsa rastgele fotoğrafla devam */
+      }
+      if (ekranAdi !== 'ana') return;
     }
-    if (ekranAdi !== 'ana') return;
-    if (liste.length) return resimSecimi(oyun, liste);
+    return puzzleSecimi(liste);
   }
   davetGonder(oyun, null);
 }
 
-function davetGonder(oyun, foto) {
+// Puzzle zorluğu: son seçilen hatırlanır
+const ZORLUK_SIRASI = ['kolay', 'orta', 'zor'];
+function sonZorluk() {
+  try {
+    const z = localStorage.getItem('ctyZorluk');
+    return ZORLUK_SIRASI.includes(z) ? z : 'kolay';
+  } catch {
+    return 'kolay';
+  }
+}
+
+function davetGonder(oyun, foto, zorluk = null) {
   // Tohum: iki tarafta da aynı oyun düzeninin (resim, parça dağılımı) oluşması için
   const tohum = Math.floor(Math.random() * 1e9);
-  kanal.gonder('davet', { oyun, tohum, foto });
+  kanal.gonder('davet', { oyun, tohum, foto, zorluk });
   const alan = document.getElementById('davetAlani');
   alan.innerHTML = '<p class="bekleniyor"></p>';
   alan.firstChild.textContent = t('davetGonderildi', { ad: partnerAdi });
@@ -505,18 +522,50 @@ async function tanimaSecimi() {
 }
 
 // Puzzle davetinden önce: rastgele fotoğraf mı, albümden bir fotoğraf mı?
-function resimSecimi(oyun, liste) {
+// Puzzle davetinden önce: zorluk ve (albümü olan premium çiftte) fotoğraf seçimi
+function puzzleSecimi(liste) {
+  const oyun = 'puzzle';
   const alan = document.getElementById('davetAlani');
+  let zorluk = sonZorluk();
   alan.innerHTML = `
     <div class="davet resim-secimi">
-      <p>${t('resimSec')}</p>
+      <p>${t('zorlukSec')}</p>
+      <div class="zorluk-secimi" role="radiogroup">
+        ${ZORLUK_SIRASI.map(
+          (z) => `<button role="radio" class="zorluk" data-z="${z}"><strong>${t('zorluk_' + z)}</strong><small>${t('parcaSayisi', { n: { kolay: 16, orta: 36, zor: 64 }[z] })}</small><small class="zorluk-yildiz">${'✦'.repeat({ kolay: 1, orta: 2, zor: 3 }[z])}</small></button>`,
+        ).join('')}
+      </div>
+      ${
+        liste.length
+          ? `<p>${t('resimSec')}</p>
       <div class="foto-izgara secim">
         <button class="foto-kutu rastgele" data-foto="">${t('rastgele')}</button>
-      </div>
+      </div>`
+          : `<button id="puzzleDavetBtn">${t('davetEt')}</button>`
+      }
       <button id="vazgecBtn" class="metin-btn">${t('vazgec')}</button>
     </div>
   `;
+  const zorlukDugmeleri = alan.querySelectorAll('.zorluk');
+  const zorlukGoster = () =>
+    zorlukDugmeleri.forEach((b) => b.setAttribute('aria-checked', String(b.dataset.z === zorluk)));
+  zorlukDugmeleri.forEach((b) => {
+    b.onclick = () => {
+      zorluk = b.dataset.z;
+      try {
+        localStorage.setItem('ctyZorluk', zorluk);
+      } catch {
+        /* önemli değil */
+      }
+      zorlukGoster();
+    };
+  });
+  zorlukGoster();
+  document.getElementById('vazgecBtn').onclick = () => (alan.innerHTML = '');
+  const davetBtn = document.getElementById('puzzleDavetBtn');
+  if (davetBtn) davetBtn.onclick = () => davetGonder(oyun, null, zorluk);
   const izgara = alan.querySelector('.foto-izgara');
+  if (!izgara) return;
   for (const f of liste) {
     const btn = document.createElement('button');
     btn.className = 'foto-kutu';
@@ -530,12 +579,11 @@ function resimSecimi(oyun, liste) {
     izgara.append(btn);
   }
   izgara.querySelectorAll('.foto-kutu').forEach((btn) => {
-    btn.onclick = () => davetGonder(oyun, btn.dataset.foto || null);
+    btn.onclick = () => davetGonder(oyun, btn.dataset.foto || null, zorluk);
   });
-  document.getElementById('vazgecBtn').onclick = () => (alan.innerHTML = '');
 }
 
-function davetGoster(oyun, tohum, foto = null) {
+function davetGoster(oyun, tohum, foto = null, zorluk = null) {
   const alan = document.getElementById('davetAlani');
   if (!alan) return;
   sesCal('davet');
@@ -550,11 +598,11 @@ function davetGoster(oyun, tohum, foto = null) {
   `;
   document.getElementById('davetMetni').textContent = t('davetGeldi', {
     ad: partnerAdi,
-    oyun: oyunAdi(oyun),
+    oyun: zorluk ? `${oyunAdi(oyun)} · ${t('zorluk_' + zorluk)}` : oyunAdi(oyun),
   });
   document.getElementById('katilBtn').onclick = () => {
-    kanal.gonder('kabul', { oyun, tohum, foto });
-    odaAc(oyun, tohum, foto);
+    kanal.gonder('kabul', { oyun, tohum, foto, zorluk });
+    odaAc(oyun, tohum, foto, zorluk);
   };
   document.getElementById('redBtn').onclick = () => {
     kanal.gonder('ret', { oyun });
@@ -564,7 +612,7 @@ function davetGoster(oyun, tohum, foto = null) {
 
 // Ana ekran ve oda dışındaki genel mesajlar
 function anaMesajlar(tip, veri) {
-  if (tip === 'davet' && ekranAdi === 'ana') davetGoster(veri.oyun, veri.tohum, veri.foto);
+  if (tip === 'davet' && ekranAdi === 'ana') davetGoster(veri.oyun, veri.tohum, veri.foto, veri.zorluk);
   if (tip === 'davet' && ['liderlik', 'album', 'sorular', 'profil'].includes(ekranAdi)) bekleyenDavet = veri;
   // Partner profil fotoğrafını değiştirdiyse ana ekranı tazele
   if (tip === 'profilDegisti') {
@@ -572,7 +620,7 @@ function anaMesajlar(tip, veri) {
     if (ekranAdi === 'ana') anaEkran(aktifCiftId, profilYolu);
   }
   if (tip === 'ret' || tip === 'odadanCikti') bekleyenDavet = null;
-  if (tip === 'kabul' && ekranAdi === 'ana') odaAc(veri.oyun, veri.tohum, veri.foto);
+  if (tip === 'kabul' && ekranAdi === 'ana') odaAc(veri.oyun, veri.tohum, veri.foto, veri.zorluk);
   if (tip === 'ret' && ekranAdi === 'ana') {
     document.getElementById('davetAlani').innerHTML = '';
     document.getElementById('hata').textContent = t('reddedildi', { ad: partnerAdi });
@@ -1024,11 +1072,18 @@ async function liderlikEkrani(donem) {
 // 4. Oyun odası
 // ---------------------------------------------------------
 
-async function odaAc(oyun, tohum, foto = null) {
+async function odaAc(oyun, tohum, foto = null, zorluk = null) {
   clearInterval(bekleyici);
-  aktifOyun = { oyun, tohum, foto };
+  aktifOyun = { oyun, tohum, foto, zorluk };
   // Başlangıç saati sunucuda tutulur (yıldız hilesine karşı). İki taraf da çağırır, ilki geçerli.
-  supabase.rpc('oturum_baslat', { p_oyun: oyun, p_oturum: String(tohum) }).then(() => {});
+  // Zorluk da kaydedilir: yıldız değerini sunucu belirler
+  supabase
+    .rpc('oturum_baslat', {
+      p_oyun: oyun,
+      p_oturum: String(tohum),
+      p_zorluk: oyun === 'puzzle' ? zorluk || 'kolay' : null,
+    })
+    .then(() => {});
   tekrar = { benimTohum: null, partnerTohum: null, benimFoto: null, partnerFoto: null, partnerGitti: false };
   sohbetOdada(true);
   ekranAdi = 'oda';
@@ -1056,13 +1111,14 @@ async function odaAc(oyun, tohum, foto = null) {
     tohum,
     ciftId: aktifCiftId,
     premium,
+    zorluk,
     fotoUrl,
     bitti: oyunBitti,
   });
 }
 
 // Oyun bitince sonuç kartını göster
-function oyunBitti(sureMs, ozet = '') {
+function oyunBitti(sureMs, ozet = '', skor = null) {
   if (ekranAdi !== 'oda') return;
   ekranAdi = 'bitis';
   const sn = Math.round(sureMs / 1000);
@@ -1072,6 +1128,7 @@ function oyunBitti(sureMs, ozet = '') {
       <h2>${t('tamamlandi')}</h2>
       <p class="alt">${t('sure', { sure })}</p>
       <p class="alt" id="ozet"></p>
+      <p class="yildiz-kazanc" id="yildizKazanc"></p>
       <p class="tekrar-durum" id="tekrarDurum"></p>
       <button id="tekrarBtn">${t('tekrarOyna')}</button>
       <button id="donBtn" class="ikincil">${t('anaEkranaDon')}</button>
@@ -1094,10 +1151,16 @@ function oyunBitti(sureMs, ozet = '') {
       p_oyun: aktifOyun.oyun,
       p_oturum: String(aktifOyun.tohum),
       p_sure_ms: Math.round(sureMs),
+      p_skor: Number.isInteger(skor) ? skor : null,
     })
     .then(({ data, error }) => {
       // Kurallara uymayan oyun (çok kısa, günlük sınır...) yıldız vermez: data boş gelir
-      if (!error && data?.id) yeniYildizId = data.id;
+      if (!error && data?.id) {
+        yeniYildizId = data.id;
+        yeniYildizDeger = data.deger || 1;
+        const kutu = document.getElementById('yildizKazanc');
+        if (kutu && ekranAdi === 'bitis') kutu.textContent = t('yildizKazanc', { n: yeniYildizDeger });
+      }
     });
 }
 
@@ -1178,7 +1241,7 @@ async function tekrarBaslat(tohum, foto = null) {
   ekranAdi = 'gecis'; // çift tıklama / çift mesajla iki kez başlamasın
   odaDurumu?.kapat();
   odaDurumu = null;
-  await odaAc(aktifOyun.oyun, tohum, foto);
+  await odaAc(aktifOyun.oyun, tohum, foto, aktifOyun.zorluk);
 }
 
 async function odadanCik(partnereHaberVer) {

@@ -131,8 +131,10 @@ class Gokyuzu extends Phaser.Scene {
     liste.forEach((yildiz, i) => {
       const n = noktalar[i];
       const renk = OYUN_RENGI[yildiz.oyun] ?? RENK.krem;
-      const hale = this.add.circle(n.x, n.y, 22, renk, 0.18);
-      const govde = this.add.star(n.x, n.y, 4, 5, 15, renk);
+      // Değerli yıldız (ör. zor puzzle) daha büyük ve parlak
+      const b = 1 + 0.3 * ((yildiz.deger || 1) - 1);
+      const hale = this.add.circle(n.x, n.y, 22 * b, renk, 0.18 + 0.05 * ((yildiz.deger || 1) - 1));
+      const govde = this.add.star(n.x, n.y, 4, 5 * b, 15 * b, renk);
       katman.add([hale, govde]);
       this.tweens.add({
         targets: hale,

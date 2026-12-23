@@ -306,7 +306,7 @@ export class Tanima extends Phaser.Scene {
     bekle(this, 3200, () => {
       this.dom?.querySelector('.tanima-kart')?.classList.add('gizle');
       kalpBirlesmesi(this, this.scale.width / 2, this.scale.height / 2 - 60, () =>
-        this.bittiBildir?.(Date.now() - this.baslangic, ozet),
+        this.bittiBildir?.(Date.now() - this.baslangic, ozet, toplam),
       );
     });
   }

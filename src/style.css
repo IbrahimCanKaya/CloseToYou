@@ -1401,3 +1401,66 @@ body.odada #sesKontrol {
     left: 194px;
   }
 }
+
+/* Puzzle zorluk seçimi */
+.zorluk-secimi {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 6px 0 10px;
+}
+
+.zorluk {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 6px;
+  border-radius: 16px;
+  background: rgba(255, 244, 230, 0.06);
+  border: 2px solid rgba(200, 182, 226, 0.3);
+  color: var(--krem);
+}
+
+.zorluk small {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--lavanta);
+}
+
+.zorluk[aria-checked='true'] {
+  background: var(--pembe);
+  border-color: var(--pembe);
+  color: var(--gece);
+}
+
+.zorluk[aria-checked='true'] small {
+  color: var(--gece);
+}
+
+@media (max-height: 500px) {
+  .zorluk {
+    padding: 6px;
+  }
+}
+
+.zorluk .zorluk-yildiz {
+  letter-spacing: 0.1em;
+  color: var(--pembe);
+}
+
+.zorluk[aria-checked='true'] .zorluk-yildiz {
+  color: var(--gece);
+}
+
+.yildiz-kazanc {
+  min-height: 1.3em;
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: var(--pembe);
+}
+
+.yildiz-kazanc:empty {
+  display: none;
+}
