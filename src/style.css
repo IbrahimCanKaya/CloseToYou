@@ -1469,6 +1469,7 @@ body.odada #sesKontrol {
 .tahmin-kanal {
   position: fixed;
   z-index: 2;
+  pointer-events: auto; /* üst katman dokunuşları oyuna geçirir; kanal kaydırılabilsin */
   display: flex;
   flex-direction: column;
   border-radius: 16px;
@@ -1514,3 +1515,30 @@ body.odada #sesKontrol {
 .kanal-satir.ayrac:first-child { margin-top: 0; }
 .kanal-satir.dogru { color: #a8e6b0; font-weight: 700; font-size: 13px; }
 .kanal-satir.bilgi { color: #c8b6e2; font-style: italic; font-size: 13px; }
+
+.tahmin-kanal-govde { touch-action: pan-y; -webkit-overflow-scrolling: touch; }
+.tahmin-kanal-alt:empty { display: none; }
+.tahmin-kanal-alt {
+  flex: none;
+  padding: 8px;
+  border-top: 1px solid rgba(200, 182, 226, 0.2);
+}
+.tahmin-kanal .tahmin-form {
+  position: static;
+  transform: none;
+  width: auto;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  gap: 6px;
+}
+.tahmin-kanal .tahmin-form input {
+  min-width: 0;
+  padding: 10px 14px;
+  font-size: 16px; /* 16px altı iPhone'da sayfayı yakınlaştırır */
+}
+.tahmin-kanal .tahmin-form button {
+  padding: 10px 16px;
+  flex: none;
+}

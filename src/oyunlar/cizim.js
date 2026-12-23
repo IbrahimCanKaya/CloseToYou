@@ -30,18 +30,20 @@ const ZEMIN = '#fff4e6';
 const RENKLER = ['#2b2d42', '#e0607e', '#4f86c6', '#5e9c76', '#e8b04b', ZEMIN]; // sonuncusu silgi
 const KALINLIKLAR = [6, 18];
 
-// Yatay ekran (1920x1080): tuval solda, bilgiler sağ panelde
+// Yatay ekran (1920x1080): tuval solda, araçlar tuvalin altında tek sıra,
+// sağda bilgiler ve ekranın altına kadar uzanan tahmin kanalı
 const YATAY = {
-  tuvalX: 100, tuvalY: 200, olcek: 1, baslik: true, yazi: 1,
-  tur: [1600, 230], rol: [1600, 290], kelime: [1600, 380], kelimeGenislik: 460,
-  sure: [1600, 470], puan: [1600, 555], form: 922, liste: [1600, 612, 470, 296],
-  renkler: [1410, 870, 76], kalin: [1410, 960, 90], temizle: [1730, 960], sonuc: 175,
+  tuvalX: 70, tuvalY: 190, olcek: 0.9, baslik: true, yazi: 1,
+  tur: [1520, 215], rol: [1520, 272], kelime: [1520, 350], kelimeGenislik: 620,
+  sure: [1520, 445], puan: [1520, 520], puanTekSatir: false, liste: [1520, 585, 640, 455],
+  renkler: [130, 985, 74], kalin: [600, 985, 82], temizle: [1060, 985], sonuc: 175,
 };
-// Dikey ekran (1080x1920): bilgiler üstte, tuval ortada, araçlar altında
+// Dikey ekran (1080x1920): bilgiler üstte, tuval ortada, araçlar altında,
+// kanal puanın altından ekranın en altına kadar
 const DIKEY = {
   tuvalX: 30, tuvalY: 400, olcek: 1020 / 1200, baslik: false, yazi: 1.4,
   tur: [540, 200], rol: [540, 265], kelime: [540, 345], kelimeGenislik: 1000,
-  sure: [950, 105], puan: [540, 1390], liste: [540, 1465, 960, 275],
+  sure: [950, 105], puan: [540, 1360], puanTekSatir: true, liste: [540, 1405, 1000, 0],
   renkler: [265, 1160, 110], kalin: [265, 1275, 115], temizle: [790, 1275], sonuc: 200,
 };
 
@@ -143,7 +145,9 @@ export class CizTahmin extends Phaser.Scene {
     kanalBaslik.textContent = t('tahminler');
     this.kanalGovde = document.createElement('div');
     this.kanalGovde.className = 'tahmin-kanal-govde';
-    this.listeKutu.append(kanalBaslik, this.kanalGovde);
+    this.kanalAlt = document.createElement('div');
+    this.kanalAlt.className = 'tahmin-kanal-alt';
+    this.listeKutu.append(kanalBaslik, this.kanalGovde, this.kanalAlt);
     document.getElementById('ekran').append(this.listeKutu);
 
     this.dinlemeyiBirak = this.kanal.dinle((tip, veri) => this.mesajAl(tip, veri));
@@ -202,6 +206,7 @@ export class CizTahmin extends Phaser.Scene {
       this.secimGoster();
     } else {
       this.dom.innerHTML = '';
+      this.kanalAlt?.replaceChildren();
       this.kelimeYazi.setText(t('kelimeSeciyor', { ad: this.partnerAdi }));
       this.kelimeBoyutu(36);
       // Partner seçimini bizden önce yaptıysa bekletilen mesajı kullan
@@ -236,6 +241,7 @@ export class CizTahmin extends Phaser.Scene {
 
     if (this.benCizerim) {
       this.dom.innerHTML = '';
+      this.kanalAlt?.replaceChildren();
       this.kelimeBoyutu(54).setText(kelime);
       this.araclar.setVisible(true);
     } else {
@@ -245,14 +251,15 @@ export class CizTahmin extends Phaser.Scene {
     }
   }
 
+  // Tahmin kutusu kanalın içinde, en altta (sohbet uygulamaları gibi)
   tahminKutusu() {
-    this.dom.innerHTML = `
+    this.kanalAlt.innerHTML = `
       <form class="tahmin-form">
         <input maxlength="30" placeholder="${t('tahminYaz')}" autocomplete="off" />
         <button type="submit">${t('tahminEt')}</button>
       </form>
     `;
-    const form = this.dom.querySelector('form');
+    const form = this.kanalAlt.querySelector('form');
     const girdi = form.querySelector('input');
     this.formuYerlestir();
     girdi.focus();
@@ -288,6 +295,7 @@ export class CizTahmin extends Phaser.Scene {
     yerlestir(this.rolYazi, D.rol, 36);
     yerlestir(this.sureYazi, D.sure, 64);
     yerlestir(this.puanYazi, D.puan, 32);
+    this.puanlariGoster();
     this.kelimeYazi.setPosition(...D.kelime).setWordWrapWidth(D.kelimeGenislik);
     this.kelimeBoyutu(this.kelimeBoyut || 54);
 
@@ -300,23 +308,8 @@ export class CizTahmin extends Phaser.Scene {
     this.formuYerlestir();
   }
 
-  // Geniş ekranda tahmin kutusu sağ panele, puanın altına oturur.
-  // Dar ekranda (telefon) CSS ile ekranın altında kalır.
   formuYerlestir() {
     this.listeyiYerlestir();
-    const form = this.dom?.querySelector('.tahmin-form');
-    if (!form) return;
-    if (this.dikey || window.innerWidth < 700) {
-      form.removeAttribute('style');
-      return;
-    }
-    const k = this.game.canvas.getBoundingClientRect();
-    const olcek = k.width / this.scale.width;
-    form.style.left = `${k.left + (this.D.puan[0] - 250) * olcek}px`;
-    form.style.top = `${k.top + this.D.form * olcek}px`;
-    form.style.width = `${500 * olcek}px`;
-    form.style.bottom = 'auto';
-    form.style.transform = 'none';
   }
 
   tahminEt(metin) {
@@ -363,12 +356,17 @@ export class CizTahmin extends Phaser.Scene {
     if (!kutu || !this.game?.canvas) return;
     const k = this.game.canvas.getBoundingClientRect();
     const olcek = k.width / this.scale.width;
-    const [x, y, g, h0] = this.D.liste;
-    const h = !this.dikey && this.benCizerim ? 230 : h0; // çizerken altta araç çubuğu var
+    const [x, y0, g, h] = this.D.liste;
+    // Telefonda tahmin ederken araç çubuğu yok: kanal o boşluğu da kullanır
+    const y = this.dikey && !this.benCizerim ? y0 - 225 : y0;
+    if (this.dikey) this.puanYazi?.setY(this.D.puan[1] - (this.benCizerim ? 0 : 225));
+    const ust = k.top + y * olcek;
+    // Telefonda kanal ekranın en altına kadar uzanır (klavye açılınca da onun üstünde kalır)
+    const alt = this.dikey || !h ? window.innerHeight - 10 : k.top + (y + h) * olcek;
     kutu.style.left = `${k.left + (x - g / 2) * olcek}px`;
-    kutu.style.top = `${k.top + y * olcek}px`;
+    kutu.style.top = `${ust}px`;
     kutu.style.width = `${g * olcek}px`;
-    kutu.style.height = `${h * olcek}px`;
+    kutu.style.height = `${Math.max(130, alt - ust)}px`;
     // Kutu boyu değişince en yeni yazılar görünür kalsın
     if (this.kanalGovde) this.kanalGovde.scrollTop = this.kanalGovde.scrollHeight;
   }
@@ -386,7 +384,7 @@ export class CizTahmin extends Phaser.Scene {
     const ben = this.puanlar[this.benimId];
     const o = this.puanlar[this.partnerId];
     this.puanYazi.setText(
-      `${t('sen')}: ${ben}${ben > o ? ' ★' : ''}\n${this.partnerAdi}: ${o}${o > ben ? ' ★' : ''}`,
+      `${t('sen')}: ${ben}${ben > o ? ' ★' : ''}${this.D.puanTekSatir ? '   ·   ' : '\n'}${this.partnerAdi}: ${o}${o > ben ? ' ★' : ''}`,
     );
   }
 
@@ -396,6 +394,7 @@ export class CizTahmin extends Phaser.Scene {
     this.cizgiBitir();
     this.araclar.setVisible(false);
     this.dom.innerHTML = '';
+      this.kanalAlt?.replaceChildren();
     this.kelimeYazi.setText(this.kelime[dil()]);
 
     sesCal(bulundu ? 'dogru' : 'yanlis');
@@ -448,6 +447,7 @@ export class CizTahmin extends Phaser.Scene {
     this.listeKutu?.classList.add('gizle');
     this.sonucYazi?.destroy();
     this.dom.innerHTML = '';
+      this.kanalAlt?.replaceChildren();
     const ben = this.puanlar[this.benimId];
     const o = this.puanlar[this.partnerId];
     const sonuc = ben === o ? t('berabere') : ben > o ? t('kazandin') : t('kazanan', { ad: this.partnerAdi });
