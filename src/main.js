@@ -314,6 +314,7 @@ const OYUNLAR = [
   { id: 'puzzle', ad: 'oyunPuzzle', hazir: true },
   { id: 'cizim', ad: 'oyunCizim', hazir: true },
   { id: 'tanima', ad: 'oyunTanima', hazir: true },
+  { id: 'bumu', ad: 'oyunBumu', hazir: true },
 ];
 
 // profilBilgisi: partnerden az önce gelen profil yolu (veritabanını beklemeden kullanılır)

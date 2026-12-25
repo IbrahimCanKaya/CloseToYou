@@ -11,6 +11,15 @@
 }
 
 html,
+/* Güvenli alan: telefonun saat/pil çubuğu, çentik ve alttaki çizgi.
+   Uygulamada (Capacitor) --safe-area-inset-* gelir, tarayıcıda env() kullanılır. */
+:root {
+  --ust: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --alt: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --sol: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+  --sag: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+}
+
 body {
   margin: 0;
   height: 100%;
@@ -31,7 +40,7 @@ body {
 
 #oda {
   position: fixed;
-  inset: 0;
+  inset: var(--ust) var(--sag) var(--alt) var(--sol);
   z-index: 1;
 }
 
@@ -42,7 +51,7 @@ body {
 /* Ekranlar gökyüzünün üstünde ortalanır */
 #ekran {
   position: fixed;
-  inset: 0;
+  inset: var(--ust) var(--sag) var(--alt) var(--sol);
   z-index: 2;
   pointer-events: none; /* boş alana tıklama alttaki oyuna geçsin */
   display: flex;
@@ -157,8 +166,8 @@ button.metin-btn {
 
 .dil-btn {
   position: fixed;
-  top: 16px;
-  right: 16px;
+  top: calc(16px + var(--ust));
+  right: calc(16px + var(--sag));
   width: auto;
   padding: 8px 14px;
   background: rgba(200, 182, 226, 0.2);
@@ -295,8 +304,8 @@ button.metin-btn {
 /* Odadan çık düğmesi */
 .cik-btn {
   position: fixed;
-  top: 16px;
-  left: 16px;
+  top: calc(16px + var(--ust));
+  left: calc(16px + var(--sol));
   width: auto;
   padding: 10px 18px;
   background: rgba(200, 182, 226, 0.2);
@@ -318,7 +327,7 @@ button.metin-btn {
 /* Çiz-Tahmin Et: kelime seçimi ve tahmin kutusu */
 .cizim-dom {
   position: fixed;
-  inset: 0;
+  inset: var(--ust) var(--sag) var(--alt) var(--sol);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -335,7 +344,7 @@ button.metin-btn {
 
 .tahmin-form {
   position: fixed;
-  bottom: 3vh;
+  bottom: calc(3vh + var(--alt));
   left: 50%;
   transform: translateX(-50%);
   width: min(520px, 92vw);
@@ -366,8 +375,8 @@ button.metin-btn {
 
 .sohbet-dugme {
   position: fixed;
-  right: 20px;
-  bottom: 20px;
+  right: calc(20px + var(--sag));
+  bottom: calc(20px + var(--alt));
   width: 58px;
   height: 58px;
   padding: 0;
@@ -392,8 +401,8 @@ button.metin-btn {
 
 .sohbet-panel {
   position: fixed;
-  right: 20px;
-  bottom: 90px;
+  right: calc(20px + var(--sag));
+  bottom: calc(90px + var(--alt));
   width: min(360px, calc(100vw - 40px));
   height: min(480px, calc(100vh - 140px));
   display: flex;
@@ -494,8 +503,8 @@ button.metin-btn {
 
 /* Oyun odasında: düğme sol üstte, panel onun altında açılır */
 #sohbet.oda .sohbet-dugme {
-  top: 12px;
-  left: 168px;
+  top: calc(12px + var(--ust));
+  left: calc(168px + var(--sol));
   right: auto;
   bottom: auto;
   width: 46px;
@@ -504,8 +513,8 @@ button.metin-btn {
 }
 
 #sohbet.oda .sohbet-panel {
-  top: 70px;
-  left: 16px;
+  top: calc(70px + var(--ust));
+  left: calc(16px + var(--sol));
   right: auto;
   bottom: auto;
   height: min(420px, calc(100vh - 100px));
@@ -535,7 +544,7 @@ button.metin-btn {
   }
 
   #sohbet.oda .sohbet-dugme {
-    left: 140px;
+    left: calc(140px + var(--sol));
   }
 }
 
@@ -890,7 +899,7 @@ label.dugme.kapali {
    --------------------------------------------------------- */
 .oyun-dom {
   position: fixed;
-  inset: 0;
+  inset: var(--ust) var(--sag) var(--alt) var(--sol);
   display: flex;
   justify-content: center;
   padding: 72px 16px 16px; /* üstte "Odadan çık" ve sohbet düğmelerine yer */
@@ -1368,8 +1377,8 @@ label.dugme.kapali {
    --------------------------------------------------------- */
 #sesKontrol {
   position: fixed;
-  top: 16px;
-  right: 76px; /* dil düğmesinin solunda */
+  top: calc(16px + var(--ust));
+  right: calc(76px + var(--sag)); /* dil düğmesinin solunda */
   z-index: 30;
   display: flex;
   gap: 6px;
@@ -1390,15 +1399,15 @@ label.dugme.kapali {
 
 /* Oyun odasında sağ üstte puzzle önizlemesi var: düğmeler sol üste, sohbetin yanına */
 body.odada #sesKontrol {
-  top: 18px;
-  left: 222px;
+  top: calc(18px + var(--ust));
+  left: calc(222px + var(--sol));
   right: auto;
 }
 
 @media (max-width: 480px) {
   body.odada #sesKontrol {
-    top: 14px;
-    left: 194px;
+    top: calc(14px + var(--ust));
+    left: calc(194px + var(--sol));
   }
 }
 
@@ -1578,4 +1587,104 @@ body.telefon-yatay #donUyari {
 @keyframes dikDon {
   0%, 25% { transform: rotate(-90deg); }
   55%, 100% { transform: rotate(0deg); }
+}
+
+/* Uygulamada geri tuşu bildirimi */
+#kisaBildirim {
+  position: fixed;
+  left: 50%;
+  bottom: calc(40px + var(--alt));
+  z-index: 900;
+  transform: translate(-50%, 20px);
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: rgba(28, 29, 48, 0.92);
+  color: #fff4e6;
+  font-size: 14px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s, transform 0.2s;
+}
+#kisaBildirim.gorunur { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---------------------------------------------------------
+   Bu mu Şu mu?
+   --------------------------------------------------------- */
+.bumu-baslik {
+  margin: 4px 0 0;
+  font-size: 1.2rem;
+  color: var(--lavanta);
+}
+.bumu-secenekler {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: stretch;
+  gap: 10px;
+}
+.bumu-vs {
+  align-self: center;
+  font-weight: 800;
+  font-size: 0.9rem;
+  color: var(--lavanta);
+}
+.bumu-secenek {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 180px;
+  padding: 16px 10px;
+  border-radius: 22px;
+  background: rgba(255, 244, 230, 0.08);
+  color: var(--krem);
+  border: 2px solid rgba(200, 182, 226, 0.35);
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.25;
+  transition: transform 0.15s, border-color 0.2s, background 0.2s, opacity 0.2s;
+}
+.bumu-secenek:not(:disabled):hover { transform: translateY(-2px); border-color: var(--pembe); }
+.bumu-secenek:disabled { cursor: default; opacity: 1; }
+.bumu-metin { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.bumu-emoji { font-size: 2.6rem; line-height: 1; }
+.bumu-gorsel {
+  width: 96px;
+  height: 96px;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.25));
+  transition: transform 0.2s;
+}
+.bumu-secenek:not(:disabled):hover .bumu-gorsel { transform: scale(1.08) rotate(-3deg); }
+.bumu-secenek.ikimiz .bumu-gorsel { transform: scale(1.1); }
+.bumu-secenek.secili { border-color: var(--lavanta); background: rgba(200, 182, 226, 0.18); }
+.bumu-secenek.ikimiz {
+  border-color: var(--pembe);
+  background: rgba(244, 194, 215, 0.25);
+  animation: bumuNabiz 0.6s ease-out;
+}
+.bumu-secenek.benim { border-color: #bde0fe; background: rgba(189, 224, 254, 0.14); }
+.bumu-secenek.onun { border-color: var(--pembe); background: rgba(244, 194, 215, 0.14); }
+.bumu-secenek.soluk { opacity: 0.4; }
+.bumu-rozetler { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; min-height: 22px; }
+.bumu-rozet {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: #2b2d42;
+}
+.bumu-rozet.ben { background: #bde0fe; }
+.bumu-rozet.o { background: var(--pembe); }
+@keyframes bumuNabiz {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+@media (max-width: 480px) {
+  .bumu-secenek { min-height: 130px; font-size: 0.95rem; padding: 12px 6px; }
+  .bumu-emoji { font-size: 2.2rem; }
+  .bumu-gorsel { width: 76px; height: 76px; }
+  .bumu-secenekler { gap: 6px; }
 }

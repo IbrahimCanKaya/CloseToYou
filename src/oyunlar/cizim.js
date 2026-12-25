@@ -377,7 +377,9 @@ export class CizTahmin extends Phaser.Scene {
     if (this.dikey) this.puanYazi?.setY(this.D.puan[1] - (this.benCizerim ? 0 : 225));
     const ust = k.top + y * olcek;
     // Telefonda kanal ekranın en altına kadar uzanır (klavye açılınca da onun üstünde kalır)
-    const alt = this.dikey || !h ? window.innerHeight - 10 : k.top + (y + h) * olcek;
+    // Alt sınır: oyun odasının alt kenarı (telefonun alt çizgisinin üstünde kalır)
+    const odaAlt = document.getElementById('oda')?.getBoundingClientRect().bottom || window.innerHeight;
+    const alt = this.dikey || !h ? odaAlt - 10 : k.top + (y + h) * olcek;
     kutu.style.left = `${k.left + (x - g / 2) * olcek}px`;
     kutu.style.top = `${ust}px`;
     kutu.style.width = `${g * olcek}px`;
