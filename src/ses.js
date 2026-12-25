@@ -118,12 +118,27 @@ function muzikDurdur() {
 }
 
 // Oyun sırasında müziği biraz kıs (efektler öne çıksın)
+let muzikKisikMi = false;
+let sesliAktif = false;
+
 export function muzikKis(kisik) {
+  muzikKisikMi = kisik;
+  muzikSeviyesi();
+}
+
+// Sesli sohbet sürerken müzik iyice kısılır, konuşma rahat duyulsun
+export function muzikSesli(aktif) {
+  sesliAktif = aktif;
+  muzikSeviyesi();
+}
+
+function muzikSeviyesi() {
   if (!ctx || !muzikKaynak) return;
   const s = ctx.currentTime;
+  const hedef = MUZIK_SES * (sesliAktif ? 0.25 : muzikKisikMi ? 0.6 : 1);
   muzikKazanc.gain.cancelScheduledValues(s);
   muzikKazanc.gain.setValueAtTime(muzikKazanc.gain.value, s);
-  muzikKazanc.gain.linearRampToValueAtTime(kisik ? MUZIK_SES * 0.6 : MUZIK_SES, s + 0.8);
+  muzikKazanc.gain.linearRampToValueAtTime(hedef, s + 0.8);
 }
 
 // ---------------------------------------------------------------- efektler

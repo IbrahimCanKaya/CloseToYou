@@ -1688,3 +1688,47 @@ body.telefon-yatay #donUyari {
   .bumu-gorsel { width: 76px; height: 76px; }
   .bumu-secenekler { gap: 6px; }
 }
+
+/* ---------------------------------------------------------
+   Sesli sohbet
+   --------------------------------------------------------- */
+.sesli { display: flex; gap: 6px; }
+#sesKontrol .sesli-btn { position: relative; transition: background 0.2s, box-shadow 0.15s; }
+#sesKontrol .sesli-btn.d-bekliyor,
+#sesKontrol .sesli-btn.d-davetli { background: rgba(200, 182, 226, 0.45); animation: sesliNabiz 1.2s ease-in-out infinite; }
+#sesKontrol .sesli-btn.d-baglaniyor { background: rgba(200, 182, 226, 0.45); }
+#sesKontrol .sesli-btn.d-bagli { background: rgba(120, 200, 150, 0.55); }
+#sesKontrol .sesli-btn.d-bagli.konusuyor { box-shadow: 0 0 0 3px rgba(168, 230, 176, 0.9), 0 0 14px rgba(168, 230, 176, 0.7); }
+#sesKontrol .sesli-btn.sessiz { background: rgba(224, 96, 126, 0.6); }
+#sesKontrol .sesli-btn.kapat { width: 30px; background: rgba(224, 96, 126, 0.45); font-size: 0.8rem; }
+@keyframes sesliNabiz {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(244, 194, 215, 0.6); }
+  50% { box-shadow: 0 0 0 6px rgba(244, 194, 215, 0); }
+}
+.sesli-bilgi {
+  position: fixed;
+  left: 50%;
+  top: calc(70px + var(--ust));
+  z-index: 950;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(92vw, 440px);
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: rgba(28, 29, 48, 0.95);
+  border: 1px solid rgba(200, 182, 226, 0.35);
+  color: #fff4e6;
+  font-size: 14px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  animation: sesliGeldi 0.25s ease-out;
+}
+.sesli-bilgi.davet { border-color: var(--pembe); }
+.sesli-bilgi button.kucuk { width: auto; padding: 6px 14px; font-size: 13px; flex: none; }
+@keyframes sesliGeldi {
+  from { opacity: 0; transform: translate(-50%, -10px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+.sesli-bilgi.davet { width: min(92vw, 420px); border-radius: 20px; }
+.sesli-bilgi.davet span { flex: 1; min-width: 0; line-height: 1.3; }
