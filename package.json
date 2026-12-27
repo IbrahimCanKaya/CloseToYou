@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",
-    "phaser": "^4.3.0"
+    "phaser": "^4.3.0",
+    "three": "^0.188.0"
   }
 }
