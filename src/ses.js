@@ -13,6 +13,9 @@ let muzikKazanc = null;
 let muzikKaynak = null;
 let muzikTampon = null;
 let muzikYukleniyor = null;
+let cikis = null; // bütün seslerin hoparlöre giden son düğümü
+let akisHedefi = null; // sesli sohbet sırasında: sesleri <audio> üzerinden çalmak için
+let akisCalar = null;
 
 const ayar = {
   muzik: oku('ctyMuzik', true),
@@ -41,13 +44,24 @@ function motor() {
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return null;
   ctx = new AC();
+  cikis = ctx.createGain();
+  cikis.connect(ctx.destination);
   ana = ctx.createGain();
   ana.gain.value = EFEKT_SES;
-  ana.connect(ctx.destination);
+  ana.connect(cikis);
   muzikKazanc = ctx.createGain();
   muzikKazanc.gain.value = 0;
-  muzikKazanc.connect(ctx.destination);
+  muzikKazanc.connect(cikis);
+  // Bazı telefonlar (özellikle mikrofon açılınca) ses motorunu duraklatır: sayfa açıksa uyandır
+  ctx.onstatechange = () => {
+    if (ctx.state !== 'running' && ctx.state !== 'closed' && !document.hidden) ctx.resume().catch(() => {});
+  };
   return ctx;
+}
+
+// Sesli sohbetin konuşma göstergesi de aynı ses motorunu kullanır (ikinci motor açılmasın)
+export function sesMotoru() {
+  return motor();
 }
 
 // İlk dokunuşta ses motorunu aç ve (açıksa) müziği başlat
@@ -126,9 +140,42 @@ export function muzikKis(kisik) {
   muzikSeviyesi();
 }
 
-// Sesli sohbet sürerken müzik iyice kısılır, konuşma rahat duyulsun
+// Sesli sohbet sürerken müzik iyice kısılır, konuşma rahat duyulsun.
+// Ayrıca telefonlar mikrofon açıkken ses motorunun doğrudan çıkışını kısıp susturabiliyor;
+// bu yüzden sohbet boyunca efektler ve müzik, karşı tarafın sesinin çaldığı yoldan
+// (bir <audio> öğesi üzerinden) çalınır.
 export function muzikSesli(aktif) {
   sesliAktif = aktif;
+  const c = motor();
+  if (c) {
+    c.resume().catch(() => {});
+    if (aktif && !akisHedefi && c.createMediaStreamDestination) {
+      akisHedefi = c.createMediaStreamDestination();
+      akisCalar = document.createElement('audio');
+      akisCalar.autoplay = true;
+      akisCalar.setAttribute('playsinline', '');
+      akisCalar.srcObject = akisHedefi.stream;
+      document.body.append(akisCalar);
+      akisCalar
+        .play()
+        .then(() => {
+          // <audio> gerçekten çalıyorsa doğrudan çıkışı kapat (iki kez duyulmasın)
+          if (!akisHedefi) return;
+          cikis.disconnect();
+          cikis.connect(akisHedefi);
+        })
+        .catch(() => {
+          /* çalamazsa doğrudan çıkış devam eder */
+        });
+    } else if (!aktif && akisHedefi) {
+      cikis.disconnect();
+      cikis.connect(c.destination);
+      akisCalar.srcObject = null;
+      akisCalar.remove();
+      akisCalar = null;
+      akisHedefi = null;
+    }
+  }
   muzikSeviyesi();
 }
 

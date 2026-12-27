@@ -1,6 +1,6 @@
 import { supabase } from './supabase.js';
 import { t } from './dil.js';
-import { sesCal, muzikSesli } from './ses.js';
+import { sesCal, muzikSesli, sesMotoru } from './ses.js';
 
 // Sesli sohbet (WebRTC). Ses iki cihaz arasında doğrudan gider; doğrudan bağlanamayan
 // ağlarda Cloudflare'in aktarıcı (TURN) sunucusundan geçer. Bağlantı kurulurken gereken
@@ -138,6 +138,7 @@ async function mikrofonuAc() {
       audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
     });
     s.sessiz = false;
+    sesMotoru()?.resume().catch(() => {});
     return true;
   } catch {
     bilgi(t('sesliMikrofonYok'), 5000);
@@ -202,8 +203,8 @@ function bitir(haberVer, mesaj) {
     s.uzakSes.remove();
     s.uzakSes = null;
   }
-  s.analizCtx?.close().catch(() => {});
-  s.analizCtx = null;
+  s.analizKaynak?.disconnect();
+  s.analizKaynak = null;
   s.bekleyenAdaylar = [];
   s.durum = 'kapali';
   s.sessiz = false;
@@ -329,13 +330,15 @@ function uzakSesiBagla(akis) {
 // Partner konuşurken mikrofon düğmesi parlar
 function konusmaGostergesi(akis) {
   try {
-    s.analizCtx?.close().catch(() => {});
-    const ctx = new AudioContext();
+    s.analizKaynak?.disconnect();
+    const ctx = sesMotoru();
+    if (!ctx) return;
+    // Analiz düğümü hoparlöre bağlanmaz: sadece ölçer, karşı tarafın sesi <audio> öğesinden çalar
     const kaynak = ctx.createMediaStreamSource(akis);
     const analiz = ctx.createAnalyser();
     analiz.fftSize = 512;
     kaynak.connect(analiz);
-    s.analizCtx = ctx;
+    s.analizKaynak = kaynak;
     const veri = new Uint8Array(analiz.fftSize);
     const dongu = () => {
       if (!s?.kok) return;
