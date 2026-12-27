@@ -315,6 +315,7 @@ const OYUNLAR = [
   { id: 'cizim', ad: 'oyunCizim', hazir: true },
   { id: 'tanima', ad: 'oyunTanima', hazir: true },
   { id: 'bumu', ad: 'oyunBumu', hazir: true },
+  { id: 'labirent', ad: 'oyunLabirent', hazir: true },
 ];
 
 // profilBilgisi: partnerden az önce gelen profil yolu (veritabanını beklemeden kullanılır)
@@ -455,6 +456,7 @@ function oyunAdi(id) {
 
 async function davetEt(oyun) {
   if (oyun === 'tanima') return tanimaSecimi();
+  if (oyun === 'labirent') return labirentSecimi();
   if (oyun === 'puzzle') {
     // Premium çift puzzle'ı albümündeki bir fotoğrafla da oynayabilir
     let liste = [];
@@ -583,6 +585,46 @@ function puzzleSecimi(liste) {
   izgara.querySelectorAll('.foto-kutu').forEach((btn) => {
     btn.onclick = () => davetGonder(oyun, btn.dataset.foto || null, zorluk);
   });
+}
+
+// Kör labirent: zorluk seçimi (son seçilen hatırlanır)
+function labirentSecimi() {
+  const alan = document.getElementById('davetAlani');
+  let zorluk = 'kolay';
+  try {
+    const z = localStorage.getItem('ctyLabZorluk');
+    if (ZORLUK_SIRASI.includes(z)) zorluk = z;
+  } catch {
+    /* önemli değil */
+  }
+  alan.innerHTML = `
+    <div class="davet resim-secimi">
+      <p>${t('zorlukSec')}</p>
+      <div class="zorluk-secimi" role="radiogroup">
+        ${ZORLUK_SIRASI.map(
+          (z) => `<button role="radio" class="zorluk" data-z="${z}"><strong>${t('zorluk_' + z)}</strong><small>${t('labZorluk_' + z)}</small><small class="zorluk-yildiz">${'✦'.repeat({ kolay: 1, orta: 2, zor: 3 }[z])}</small></button>`,
+        ).join('')}
+      </div>
+      <button id="labDavetBtn">${t('davetEt')}</button>
+      <button id="vazgecBtn" class="metin-btn">${t('vazgec')}</button>
+    </div>
+  `;
+  const dugmeler = alan.querySelectorAll('.zorluk');
+  const goster = () => dugmeler.forEach((b) => b.setAttribute('aria-checked', String(b.dataset.z === zorluk)));
+  dugmeler.forEach((b) => {
+    b.onclick = () => {
+      zorluk = b.dataset.z;
+      try {
+        localStorage.setItem('ctyLabZorluk', zorluk);
+      } catch {
+        /* önemli değil */
+      }
+      goster();
+    };
+  });
+  goster();
+  document.getElementById('vazgecBtn').onclick = () => (alan.innerHTML = '');
+  document.getElementById('labDavetBtn').onclick = () => davetGonder('labirent', null, zorluk);
 }
 
 function davetGoster(oyun, tohum, foto = null, zorluk = null) {
@@ -1083,7 +1125,7 @@ async function odaAc(oyun, tohum, foto = null, zorluk = null) {
     .rpc('oturum_baslat', {
       p_oyun: oyun,
       p_oturum: String(tohum),
-      p_zorluk: oyun === 'puzzle' ? zorluk || 'kolay' : null,
+      p_zorluk: oyun === 'puzzle' || oyun === 'labirent' ? zorluk || 'kolay' : null,
     })
     .then(() => {});
   tekrar = { benimTohum: null, partnerTohum: null, benimFoto: null, partnerFoto: null, partnerGitti: false };

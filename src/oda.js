@@ -8,6 +8,7 @@ const SAHNELER = {
   cizim: () => import('./oyunlar/cizim.js').then((m) => m.CizTahmin),
   tanima: () => import('./oyunlar/tanima.js').then((m) => m.Tanima),
   bumu: () => import('./oyunlar/bumu.js').then((m) => m.BuMu),
+  labirent: () => import('./oyunlar/labirent.js').then((m) => m.Labirent),
 };
 
 // ayarlar: { kanal, benimId, partnerId, partnerAdi, tohum, bitti(sureMs, ozet) }
