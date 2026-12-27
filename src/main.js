@@ -5,7 +5,6 @@ import { supabase } from './supabase.js';
 import { t, dil, dilDegistir, hataMetni } from './dil.js';
 import { ciftKanali } from './baglanti.js';
 import { sohbetiBaslat, sohbetiKapat, sohbetGorunur, sohbetOdada } from './sohbet.js';
-import { sesliBaslat, sesliKapat } from './sesli.js';
 import {
   ALBUM_SINIRI,
   albumListele,
@@ -380,7 +379,6 @@ async function anaEkran(ciftId, profilBilgisi) {
   ekranAdi = 'ana';
   sohbetiBaslat({ kanal, benimId, partnerAdi, ciftId });
   sohbetGorunur(true);
-  sesliBaslat({ kanal, benimId, partnerId, partnerAdi });
 
   // Kullanıcının yazdığı isim innerHTML ile değil textContent ile eklenir (güvenlik)
   document.getElementById('bagliMetni').textContent = t('bagli', { ad: partnerAdi });
@@ -1259,7 +1257,6 @@ async function odadanCik(partnereHaberVer) {
 
 async function cikisYap() {
   sohbetiKapat();
-  sesliKapat();
   (await gokyuzuHazir).ciftYildizlariniTemizle();
   odaDurumu?.kapat();
   odaDurumu = null;

@@ -14,8 +14,6 @@ let muzikKaynak = null;
 let muzikTampon = null;
 let muzikYukleniyor = null;
 let cikis = null; // bütün seslerin hoparlöre giden son düğümü
-let akisHedefi = null; // sesli sohbet sırasında: sesleri <audio> üzerinden çalmak için
-let akisCalar = null;
 
 const ayar = {
   muzik: oku('ctyMuzik', true),
@@ -57,11 +55,6 @@ function motor() {
     if (ctx.state !== 'running' && ctx.state !== 'closed' && !document.hidden) ctx.resume().catch(() => {});
   };
   return ctx;
-}
-
-// Sesli sohbetin konuşma göstergesi de aynı ses motorunu kullanır (ikinci motor açılmasın)
-export function sesMotoru() {
-  return motor();
 }
 
 // İlk dokunuşta ses motorunu aç ve (açıksa) müziği başlat
@@ -133,56 +126,16 @@ function muzikDurdur() {
 
 // Oyun sırasında müziği biraz kıs (efektler öne çıksın)
 let muzikKisikMi = false;
-let sesliAktif = false;
 
 export function muzikKis(kisik) {
   muzikKisikMi = kisik;
   muzikSeviyesi();
 }
 
-// Sesli sohbet sürerken müzik iyice kısılır, konuşma rahat duyulsun.
-// Ayrıca telefonlar mikrofon açıkken ses motorunun doğrudan çıkışını kısıp susturabiliyor;
-// bu yüzden sohbet boyunca efektler ve müzik, karşı tarafın sesinin çaldığı yoldan
-// (bir <audio> öğesi üzerinden) çalınır.
-export function muzikSesli(aktif) {
-  sesliAktif = aktif;
-  const c = motor();
-  if (c) {
-    c.resume().catch(() => {});
-    if (aktif && !akisHedefi && c.createMediaStreamDestination) {
-      akisHedefi = c.createMediaStreamDestination();
-      akisCalar = document.createElement('audio');
-      akisCalar.autoplay = true;
-      akisCalar.setAttribute('playsinline', '');
-      akisCalar.srcObject = akisHedefi.stream;
-      document.body.append(akisCalar);
-      akisCalar
-        .play()
-        .then(() => {
-          // <audio> gerçekten çalıyorsa doğrudan çıkışı kapat (iki kez duyulmasın)
-          if (!akisHedefi) return;
-          cikis.disconnect();
-          cikis.connect(akisHedefi);
-        })
-        .catch(() => {
-          /* çalamazsa doğrudan çıkış devam eder */
-        });
-    } else if (!aktif && akisHedefi) {
-      cikis.disconnect();
-      cikis.connect(c.destination);
-      akisCalar.srcObject = null;
-      akisCalar.remove();
-      akisCalar = null;
-      akisHedefi = null;
-    }
-  }
-  muzikSeviyesi();
-}
-
 function muzikSeviyesi() {
   if (!ctx || !muzikKaynak) return;
   const s = ctx.currentTime;
-  const hedef = MUZIK_SES * (sesliAktif ? 0.25 : muzikKisikMi ? 0.6 : 1);
+  const hedef = MUZIK_SES * (muzikKisikMi ? 0.6 : 1);
   muzikKazanc.gain.cancelScheduledValues(s);
   muzikKazanc.gain.setValueAtTime(muzikKazanc.gain.value, s);
   muzikKazanc.gain.linearRampToValueAtTime(hedef, s + 0.8);
