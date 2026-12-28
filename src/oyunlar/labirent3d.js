@@ -1,6 +1,6 @@
 // Kör labirent: Yürüyenin birinci şahıs 3D görünümü (Three.js).
 // Sadece bu oyun açılınca yüklenir; diğer oyunları ve sitenin açılışını etkilemez.
-import { RENKLER, YONLER } from './labirentUret.js';
+import { RENKLER } from './labirentUret.js';
 
 // Renk sembolleri (24x24 SVG yolları): fenerde ve Haritacının kartında aynı çizim
 export const SEMBOLLER = {
@@ -13,8 +13,10 @@ export const SEMBOLLER = {
 // Zorluğa göre hava: sis, gökyüzü, ışıklar
 const HAVA = {
   kolay: { sis: [3, 17], gokUst: '#f7c9dc', gokAlt: '#fff0e2', hemi: 1.15, gunes: 1.7, fener: 0, yerlik: '#9fc48a' },
-  orta: { sis: [1.2, 7.5], gokUst: '#b9b2ea', gokAlt: '#f1dfee', hemi: 0.85, gunes: 1.0, fener: 0.5, yerlik: '#7fa56e' },
-  zor: { sis: [0.35, 3.4], gokUst: '#11121f', gokAlt: '#2c2a47', hemi: 0.22, gunes: 0.12, fener: 1.3, yerlik: '#2a3a28' },
+  // Orta: gece, sisli; fenerle birkaç adım ilerisi görünür
+  orta: { sis: [0.35, 3.4], gokUst: '#11121f', gokAlt: '#2c2a47', hemi: 0.22, gunes: 0.12, fener: 1.3, fenerMesafe: 6, yerlik: '#2a3a28' },
+  // Zor: zifiri karanlık; sadece bir adım ötesi, uzaktaki fenerler bile seçilmez
+  zor: { sis: [0.05, 1.45], gokUst: '#050509', gokAlt: '#07070d', hemi: 0.03, gunes: 0, fener: 0.75, fenerMesafe: 1.9, yerlik: '#050805', bocek: 0.25 },
 };
 
 function tuval(boyut, ciz) {
@@ -89,7 +91,7 @@ export async function sahne3dKur(kap, lab) {
     gunes.shadow.normalBias = 0.03;
     gunes.shadow.radius = 4;
   }
-  const fener = new THREE.PointLight('#ffe3bf', hava.fener, 6, 1.4);
+  const fener = new THREE.PointLight('#ffe3bf', hava.fener, hava.fenerMesafe || 6, 1.4);
   sahne.add(fener);
 
   // Zemin: krem rengi yol, üstünde hafif çimen ve taş benekleri
@@ -319,7 +321,8 @@ export async function sahne3dKur(kap, lab) {
   bocekGeo.setAttribute('position', new THREE.BufferAttribute(bocekKonum, 3));
   const bocekMat = new THREE.PointsMaterial({
     map: parlama,
-    color: lab.zorluk === 'zor' ? '#fff2a8' : '#fff7d6',
+    color: lab.zorluk === 'kolay' ? '#fff7d6' : '#fff2a8',
+    opacity: hava.bocek ?? 1,
     size: 0.09,
     transparent: true,
     depthWrite: false,
@@ -330,11 +333,11 @@ export async function sahne3dKur(kap, lab) {
   atilacak.push(bocekGeo, bocekMat);
 
   // Kamera hedefi ve yumuşak geçiş
-  const hedef = { x: lab.baslangic.x, z: lab.baslangic.y, aci: 0 };
-  const simdi = { x: hedef.x, z: hedef.z, aci: 0 };
-  const yonAcisi = (yon) => -yon * (Math.PI / 2);
+  const simdi = { x: lab.baslangic.x, z: lab.baslangic.y, aci: -lab.baslangic.yon * (Math.PI / 2) };
+  let hizOrani = 0; // 0 duruyor, 1 tam hız (baş sallanması için)
   let sarsinti = 0;
   let yuruyus = 0;
+  let itme = 0; // duvara çarpınca kameranın kısa geri sekmesi
 
   function boyutla() {
     const w = kap.clientWidth || 1;
@@ -352,22 +355,20 @@ export async function sahne3dKur(kap, lab) {
   function ciz(an) {
     const dt = Math.min(0.05, (an - son) / 1000);
     son = an;
-    const f = 1 - Math.exp(-dt * 11);
-    const oncekiX = simdi.x;
-    const oncekiZ = simdi.z;
-    simdi.x += (hedef.x - simdi.x) * f;
-    simdi.z += (hedef.z - simdi.z) * f;
-    let d = hedef.aci - simdi.aci;
-    while (d > Math.PI) d -= Math.PI * 2;
-    while (d < -Math.PI) d += Math.PI * 2;
-    simdi.aci += d * f;
-    // Yürürken hafif baş sallanması
-    const hiz = Math.hypot(simdi.x - oncekiX, simdi.z - oncekiZ) / Math.max(dt, 0.001);
-    yuruyus += dt * hiz * 9;
+    // Gerçekçi yürüyüş: adım ritminde baş inip kalkar ve hafifçe yana salınır
+    yuruyus += dt * hizOrani * 10.5;
     sarsinti *= Math.exp(-dt * 9);
-    const salla = Math.sin(an / 22) * sarsinti * 0.06;
-    kamera.position.set(simdi.x + Math.cos(simdi.aci) * salla, 0.64 + Math.sin(yuruyus) * 0.018 * Math.min(1, hiz), simdi.z - Math.sin(simdi.aci) * salla);
-    kamera.rotation.set(0, simdi.aci, 0, 'YXZ');
+    itme *= Math.exp(-dt * 10);
+    const salla = Math.sin(an / 22) * sarsinti * 0.05;
+    const yan = Math.sin(yuruyus / 2) * 0.012 * hizOrani + salla;
+    const ileriX = -Math.sin(simdi.aci);
+    const ileriZ = -Math.cos(simdi.aci);
+    kamera.position.set(
+      simdi.x + Math.cos(simdi.aci) * yan - ileriX * itme,
+      0.64 + Math.abs(Math.sin(yuruyus)) * 0.028 * hizOrani,
+      simdi.z - Math.sin(simdi.aci) * yan - ileriZ * itme,
+    );
+    kamera.rotation.set(Math.sin(yuruyus * 2) * 0.004 * hizOrani, simdi.aci, Math.sin(yuruyus / 2) * 0.006 * hizOrani, 'YXZ');
     fener.position.set(kamera.position.x, 0.75, kamera.position.z);
 
     kalp.rotation.y = an / 900;
@@ -407,23 +408,18 @@ export async function sahne3dKur(kap, lab) {
   dongu = requestAnimationFrame(ciz);
 
   return {
-    konumla(x, y, yon, hemen = false) {
-      hedef.x = x;
-      hedef.z = y;
-      // Açıyı en kısa yoldan çevir
-      const yeni = yonAcisi(yon);
-      let fark = yeni - hedef.aci;
-      while (fark > Math.PI) fark -= Math.PI * 2;
-      while (fark < -Math.PI) fark += Math.PI * 2;
-      hedef.aci += fark;
-      if (hemen) Object.assign(simdi, hedef);
+    // Yürüyenin yeri ve bakış açısı (her karede); oran: hız (0-1)
+    poz(x, y, aci, oran = 0, hemen = false) {
+      simdi.x = x;
+      simdi.z = y;
+      simdi.aci = aci;
+      hizOrani += (oran - hizOrani) * (hemen ? 1 : 0.2);
+      if (hemen) yuruyus = 0;
     },
-    // Duvara çarpınca: kamera hafifçe ileri itilip geri döner
-    carp(yon) {
-      sarsinti = 1;
-      const [dx, dy] = YONLER[yon];
-      simdi.x += dx * 0.12;
-      simdi.z += dy * 0.12;
+    // Duvara çarpınca kısa sarsıntı ve geri sekme
+    carp() {
+      sarsinti = 0.8;
+      itme = 0.05;
     },
     kapiAc(i) {
       const k = kapiNesneleri[i];

@@ -1779,26 +1779,50 @@ body.telefon-yatay #donUyari {
 }
 .lab-ipucu { margin: 0; text-align: center; font-size: 0.85rem; color: var(--lavanta); line-height: 1.4; }
 
-.lab-tuslar {
-  display: grid;
-  grid-template-columns: repeat(3, 72px);
-  grid-template-rows: 60px 52px;
-  gap: 8px;
+.lab-kontrol {
+  display: flex;
+  align-items: center;
   justify-content: center;
+  gap: 18px;
 }
-.lab-tuslar button {
-  width: auto;
-  padding: 0;
-  font-size: 1.5rem;
-  border-radius: 18px;
-  background: rgba(200, 182, 226, 0.22);
-  color: var(--krem);
+.lab-joystick {
+  position: relative;
+  flex: none;
+  width: 132px;
+  height: 132px;
+  border-radius: 50%;
+  background: rgba(200, 182, 226, 0.16);
+  border: 2px solid rgba(200, 182, 226, 0.35);
+  touch-action: none;
   -webkit-user-select: none;
   user-select: none;
-  touch-action: manipulation;
+  cursor: grab;
 }
-.lab-tuslar button:active { transform: scale(0.94); background: rgba(244, 194, 215, 0.4); }
-.lab-tuslar .lab-geri { grid-column: 2; }
+.lab-joystick::before {
+  content: '';
+  position: absolute;
+  inset: 22%;
+  border-radius: 50%;
+  border: 1px dashed rgba(200, 182, 226, 0.3);
+}
+.lab-topuz {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+  border-radius: 50%;
+  background: var(--pembe);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35), inset 0 -4px 0 rgba(0, 0, 0, 0.12);
+  transition: transform 0.15s ease-out;
+  pointer-events: none;
+}
+.lab-joystick.aktif { cursor: grabbing; border-color: var(--pembe); }
+.lab-joystick.aktif .lab-topuz { transition: none; }
+.lab-kontrol .lab-ipucu { max-width: 320px; text-align: left; }
+.lab-tus-ipucu { opacity: 0.75; font-size: 0.78rem; }
+@media (pointer: coarse) { .lab-tus-ipucu { display: none; } }
 
 /* Haritacı: harita solda (telefonda üstte), doğru kapı kartı yanında */
 .lab-govde { flex: 1; min-height: 0; display: flex; gap: 14px; }
@@ -1867,6 +1891,8 @@ body.telefon-yatay #donUyari {
 }
 @media (max-width: 480px) {
   .lab-dom { padding-top: 64px; padding-bottom: 10px; }
-  .lab-tuslar { grid-template-columns: repeat(3, 1fr); grid-template-rows: 58px 50px; max-width: 320px; margin: 0 auto; width: 100%; }
+  .lab-kontrol { flex-direction: column; gap: 6px; }
+  .lab-kontrol .lab-ipucu { text-align: center; }
+  .lab-joystick { width: 124px; height: 124px; }
   .lab-ipucu { font-size: 0.78rem; }
 }

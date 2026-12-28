@@ -6,6 +6,11 @@ import { labirentUret, RENKLER, YONLER, bolgeNo, bolgeGirisi, kapiBul } from './
 import { SEMBOLLER } from './labirent3d.js';
 
 const TUR_SAYISI = 2;
+const YARICAP = 0.22; // Yürüyenin çarpışma yarıçapı (hücre = 1)
+const HIZ = 1.9; // saniyede hücre
+const DONUS = 2.4; // saniyede radyan
+// Izgara yönünü (0 kuzey, 1 doğu...) kamera açısına çevir
+const yonAci = (yon) => -yon * (Math.PI / 2);
 
 // Kör labirent
 // İki tur oynanır; her turda biri Yürüyen (3D, sadece önünü görür), diğeri Haritacı (2D harita).
@@ -14,7 +19,7 @@ const TUR_SAYISI = 2;
 //
 // Labirent ortak tohumdan iki tarafta aynı üretilir. Mesajlar:
 //  l_hazir {tur}               bu tura hazırım
-//  l_konum {tur,n,x,y,yon,olay,kapi}  Yürüyenin yeni yeri (n: sıra no, eskiler yok sayılır)
+//  l_konum {tur,n,x,y,a,olay,kapi}   Yürüyenin yeri ve bakış açısı (n: sıra no, eskiler yok sayılır)
 //  l_bitti {tur,sure}          Yürüyen çıkışa ulaştı (onay gelene kadar tekrarlanır)
 //  l_tamam {tur}               l_bitti alındı
 export class Labirent extends Phaser.Scene {
@@ -44,6 +49,7 @@ export class Labirent extends Phaser.Scene {
     this.events.once('destroy', () => this.temizle());
     this.tusDinleyici = (e) => this.tus(e);
     window.addEventListener('keydown', this.tusDinleyici);
+    window.addEventListener('keyup', this.tusDinleyici);
 
     this.turaHazirlan(0);
   }
@@ -51,6 +57,7 @@ export class Labirent extends Phaser.Scene {
   temizle() {
     this.zamanlayicilariDurdur();
     window.removeEventListener('keydown', this.tusDinleyici);
+    window.removeEventListener('keyup', this.tusDinleyici);
     this.dinlemeyiBirak?.();
     this.dinlemeyiBirak = null;
     this.uc?.yokEt();
@@ -64,6 +71,7 @@ export class Labirent extends Phaser.Scene {
     clearInterval(this.hazirSinyali);
     clearInterval(this.saat);
     clearInterval(this.konumSinyali);
+    cancelAnimationFrame(this.fizikDongusu);
     clearInterval(this.bittiSinyali);
     clearTimeout(this.gecikme);
   }
@@ -86,10 +94,13 @@ export class Labirent extends Phaser.Scene {
     // İlk turda kimliği küçük olan yürür, sonra roller değişir
     this.benYururum = (tur % 2 === 0) === this.benimId < this.partnerId;
     this.yuruyenler[tur] = this.benYururum ? this.benimId : this.partnerId;
-    this.konum = { ...this.lab.baslangic };
+    const b = this.lab.baslangic;
+    this.konum = { x: b.x, y: b.y, a: yonAci(b.yon) };
+    this.hiz = { ileri: 0, donus: 0 };
+    this.girdi = { ileri: 0, donus: 0, tuslar: new Set(), surukle: 0 };
     this.konumNo = 0;
     this.gelenNo = -1;
-    this.gezilen = new Set([`${this.konum.x},${this.konum.y}`]);
+    this.gezilen = new Set([`${b.x},${b.y}`]);
     this.denenenYanlis = new Set();
     this.kilit = false;
 
@@ -237,37 +248,35 @@ export class Labirent extends Phaser.Scene {
           <span class="lab-sure">0:00</span>
         </div>
         <div class="lab-3d"><div class="lab-flas"></div><p class="lab-bilgi" aria-live="polite"></p>${this.zorluk === 'kolay' ? '<canvas class="lab-mini" width="120" height="120" aria-hidden="true"></canvas>' : ''}</div>
-        <p class="lab-ipucu">${t('labYuruyenIpucu', { ad: this.partnerAdi })}</p>
-        <div class="lab-tuslar">
-          <button data-k="sol" aria-label="${t('labSola')}">⟲</button>
-          <button data-k="ileri" aria-label="${t('labIleri')}">▲</button>
-          <button data-k="sag" aria-label="${t('labSaga')}">⟳</button>
-          <button data-k="geri" aria-label="${t('labGeri')}" class="lab-geri">▼</button>
+        <div class="lab-kontrol">
+          <div class="lab-joystick" role="application" aria-label="${t('labJoystick')}"><div class="lab-topuz"></div></div>
+          <p class="lab-ipucu">${t('labYuruyenIpucu', { ad: this.partnerAdi })}<br><span class="lab-tus-ipucu">${t('labTusIpucu')}</span></p>
         </div>
       </div>`;
-    this.dom.querySelectorAll('.lab-tuslar button').forEach((b) => {
-      b.onclick = () => this.hareket(b.dataset.k);
-    });
 
-    // Kaydırarak da yürünebilir
+    this.joystickKur(this.dom.querySelector('.lab-joystick'));
+
+    // 3D görünümde parmakla/fareyle sağa sola sürükleyerek etrafa bakılır
     const alan = this.dom.querySelector('.lab-3d');
-    let bas = null;
-    alan.addEventListener('pointerdown', (e) => (bas = { x: e.clientX, y: e.clientY }));
-    alan.addEventListener('pointerup', (e) => {
-      if (!bas) return;
-      const dx = e.clientX - bas.x;
-      const dy = e.clientY - bas.y;
-      bas = null;
-      if (Math.max(Math.abs(dx), Math.abs(dy)) < 30) return;
-      if (Math.abs(dx) > Math.abs(dy)) this.hareket(dx > 0 ? 'sag' : 'sol');
-      else this.hareket(dy < 0 ? 'ileri' : 'geri');
+    let sonX = null;
+    alan.addEventListener('pointerdown', (e) => {
+      sonX = e.clientX;
+      alan.setPointerCapture?.(e.pointerId);
     });
+    alan.addEventListener('pointermove', (e) => {
+      if (sonX === null) return;
+      this.girdi.surukle += (e.clientX - sonX) * 0.008;
+      sonX = e.clientX;
+    });
+    const birak = () => (sonX = null);
+    alan.addEventListener('pointerup', birak);
+    alan.addEventListener('pointercancel', birak);
 
     try {
       const { sahne3dKur } = await import('./labirent3d.js');
       if (!this.dom || this.durum !== 'oyun') return;
       this.uc = await sahne3dKur(alan, this.lab);
-      this.uc.konumla(this.konum.x, this.konum.y, this.konum.yon, true);
+      this.uc.poz(this.konum.x, this.konum.y, this.konum.a, 0, true);
     } catch (e) {
       console.error(e);
       this.bilgi(t('lab3dYok'), 6000);
@@ -276,76 +285,169 @@ export class Labirent extends Phaser.Scene {
     this.konumGonder();
     // Haritacı kaçırırsa diye konumu ara ara yeniden gönder
     this.konumSinyali = setInterval(() => this.konumGonder(null, null, true), 2000);
+
+    this.sonKare = performance.now();
+    this.sonGonderim = 0;
+    const dongu = (an) => {
+      if (this.durum !== 'oyun' || !this.benYururum) return;
+      this.fizik(an);
+      this.fizikDongusu = requestAnimationFrame(dongu);
+    };
+    this.fizikDongusu = requestAnimationFrame(dongu);
+  }
+
+  // Sanal joystick: yukarı ileri, aşağı geri, sağ-sol dönüş
+  joystickKur(el) {
+    const topuz = el.querySelector('.lab-topuz');
+    let aktif = null;
+    const guncelle = (e) => {
+      const r = el.getBoundingClientRect();
+      const yari = r.width / 2;
+      let dx = e.clientX - (r.left + yari);
+      let dy = e.clientY - (r.top + yari);
+      const uzak = Math.hypot(dx, dy);
+      const sinir = yari * 0.62;
+      if (uzak > sinir) {
+        dx *= sinir / uzak;
+        dy *= sinir / uzak;
+      }
+      topuz.style.transform = `translate(${dx}px, ${dy}px)`;
+      // Küçük bir ölü bölge: parmak tam ortadayken kıpırdamasın
+      const olu = (v) => (Math.abs(v) < 0.15 ? 0 : (v - Math.sign(v) * 0.15) / 0.85);
+      this.girdi.ileri = olu(-dy / sinir);
+      this.girdi.donus = olu(dx / sinir);
+    };
+    el.addEventListener('pointerdown', (e) => {
+      aktif = e.pointerId;
+      el.setPointerCapture?.(e.pointerId);
+      el.classList.add('aktif');
+      guncelle(e);
+    });
+    el.addEventListener('pointermove', (e) => e.pointerId === aktif && guncelle(e));
+    const bitir = (e) => {
+      if (e.pointerId !== aktif) return;
+      aktif = null;
+      el.classList.remove('aktif');
+      topuz.style.transform = '';
+      this.girdi.ileri = 0;
+      this.girdi.donus = 0;
+    };
+    el.addEventListener('pointerup', bitir);
+    el.addEventListener('pointercancel', bitir);
   }
 
   tus(e) {
     if (this.durum !== 'oyun' || !this.benYururum) return;
     if (e.target?.closest?.('input, textarea')) return; // sohbete yazarken yürümesin
-    const k = { ArrowUp: 'ileri', KeyW: 'ileri', ArrowDown: 'geri', KeyS: 'geri', ArrowLeft: 'sol', KeyA: 'sol', ArrowRight: 'sag', KeyD: 'sag' }[
-      e.code
-    ];
-    if (k) {
-      e.preventDefault();
-      this.hareket(k);
-    }
+    const k = { ArrowUp: 1, KeyW: 1, ArrowDown: 1, KeyS: 1, ArrowLeft: 1, KeyA: 1, ArrowRight: 1, KeyD: 1 }[e.code];
+    if (!k) return;
+    e.preventDefault();
+    if (e.type === 'keydown') this.girdi.tuslar.add(e.code);
+    else this.girdi.tuslar.delete(e.code);
   }
 
-  hareket(k) {
-    if (this.durum !== 'oyun' || !this.benYururum || this.kilit) return;
+  // Her karede: girdiyi oku, yumuşak hızlan/yavaşla, duvarlara çarpışarak ilerle
+  fizik(an) {
+    const dt = Math.min(0.05, (an - this.sonKare) / 1000);
+    this.sonKare = an;
+    const T = this.girdi.tuslar;
+    let ileri = this.girdi.ileri;
+    let donus = this.girdi.donus;
+    if (T.has('ArrowUp') || T.has('KeyW')) ileri = 1;
+    if (T.has('ArrowDown') || T.has('KeyS')) ileri = -1;
+    if (T.has('ArrowLeft') || T.has('KeyA')) donus = -1;
+    if (T.has('ArrowRight') || T.has('KeyD')) donus = 1;
+    if (this.kilit) ileri = donus = 0;
+
+    // Hızlanma ve yavaşlama yumuşak (gerçek yürüyüş hissi)
+    const yumusak = 1 - Math.exp(-dt * 8);
+    this.hiz.ileri += (ileri * HIZ * (ileri < 0 ? 0.6 : 1) - this.hiz.ileri) * yumusak;
+    this.hiz.donus += (donus * DONUS - this.hiz.donus) * (1 - Math.exp(-dt * 12));
+
     const p = this.konum;
-    if (k === 'sol' || k === 'sag') {
-      p.yon = (p.yon + (k === 'sag' ? 1 : 3)) % 4;
-      this.uc?.konumla(p.x, p.y, p.yon);
+    p.a -= this.hiz.donus * dt + this.girdi.surukle;
+    this.girdi.surukle = 0;
+
+    const adim = this.hiz.ileri * dt;
+    if (Math.abs(adim) > 0.0001) {
+      const dx = -Math.sin(p.a) * adim;
+      const dy = -Math.cos(p.a) * adim;
+      const engelX = this.engel(p.x + dx, p.y);
+      if (!engelX) p.x += dx;
+      const engelY = this.engel(p.x, p.y + dy);
+      if (!engelY) p.y += dy;
+      const engel = engelX || engelY;
+      if (engel) this.engeleDegdi(engel);
+    }
+
+    this.uc?.poz(p.x, p.y, p.a, Math.abs(this.hiz.ileri) / HIZ);
+
+    // Yeni hücreye girildiyse
+    const hx = Math.round(p.x);
+    const hy = Math.round(p.y);
+    const anahtar = `${hx},${hy}`;
+    if (!this.gezilen.has(anahtar)) {
+      this.gezilen.add(anahtar);
+      this.miniCiz();
+    } else if (an - (this.sonMini || 0) > 120) {
+      this.sonMini = an;
+      this.miniCiz();
+    }
+
+    // Haritacıya en fazla saniyede 10 kez konum gönder
+    if (an - this.sonGonderim > 100 && (Math.abs(this.hiz.ileri) > 0.02 || Math.abs(this.hiz.donus) > 0.02 || this.sonGonderilen !== `${p.x.toFixed(2)},${p.y.toFixed(2)},${p.a.toFixed(2)}`)) {
+      this.sonGonderim = an;
       this.konumGonder();
-      return;
-    }
-    const adim = k === 'ileri' ? 1 : -1;
-    const [dx, dy] = YONLER[p.yon];
-    const nx = p.x + dx * adim;
-    const ny = p.y + dy * adim;
-    const hucre = this.lab.izgara[ny]?.[nx];
-
-    if (hucre === 1 || hucre === undefined) {
-      this.uc?.carp(adim > 0 ? p.yon : (p.yon + 2) % 4);
-      sesCal('tik');
-      navigator.vibrate?.(25);
-      this.bilgi(t('labDuvar'), 900);
-      return;
     }
 
-    if (hucre === 2) {
-      const kapi = kapiBul(this.lab, nx, ny);
+    if (Math.hypot(p.x - this.lab.cikis.x, p.y - this.lab.cikis.y) < 0.4) this.turBitti(Date.now() - this.baslangic);
+  }
+
+  // Bu noktada durulursa çarpılan hücre (yoksa null). Duvar ve kapalı kapılar engeldir.
+  engel(x, y) {
+    const L = this.lab;
+    for (let cy = Math.round(y - YARICAP); cy <= Math.round(y + YARICAP); cy++)
+      for (let cx = Math.round(x - YARICAP); cx <= Math.round(x + YARICAP); cx++) {
+        const v = L.izgara[cy]?.[cx];
+        if (v === 0) continue;
+        if (v === 2 && kapiBul(L, cx, cy).acik) continue;
+        // Daire ile hücre karesi kesişiyor mu
+        const yx = Math.max(cx - 0.5, Math.min(x, cx + 0.5));
+        const yy = Math.max(cy - 0.5, Math.min(y, cy + 0.5));
+        if ((x - yx) ** 2 + (y - yy) ** 2 < YARICAP * YARICAP) return { x: cx, y: cy, v: v ?? 1 };
+      }
+    return null;
+  }
+
+  engeleDegdi(e) {
+    if (e.v === 2) {
+      const kapi = kapiBul(this.lab, e.x, e.y);
       const i = this.lab.kapilar.indexOf(kapi);
-      if (!kapi.dogru) return this.yanlisKapi(i);
-      if (!kapi.acik) {
+      // Sadece kapıya doğru yürürken (geri geri çarpınca değil)
+      if (this.hiz.ileri <= 0.2) return;
+      if (kapi.dogru) {
         kapi.acik = true;
         this.uc?.kapiAc(i);
         sesCal('dogru');
         this.bilgi(t('labKapiAcildi'), 1400);
-        p.x = nx;
-        p.y = ny;
-        this.adimAt('kapi_acik', i);
-        return;
-      }
+        this.konumGonder('kapi_acik', i);
+      } else this.yanlisKapi(i);
+      return;
     }
-
-    p.x = nx;
-    p.y = ny;
-    this.adimAt();
-  }
-
-  adimAt(olay = null, kapi = null) {
-    const p = this.konum;
-    this.gezilen.add(`${p.x},${p.y}`);
-    this.uc?.konumla(p.x, p.y, p.yon);
-    sesCal('al');
-    this.miniCiz();
-    this.konumGonder(olay, kapi);
-    if (p.x === this.lab.cikis.x && p.y === this.lab.cikis.y) this.turBitti(Date.now() - this.baslangic);
+    // Duvara sertçe yürüyünce kısa titreşim (sürekli değil)
+    const an = performance.now();
+    if (Math.abs(this.hiz.ileri) > 1 && an - (this.sonCarpma || 0) > 600) {
+      this.sonCarpma = an;
+      this.uc?.carp();
+      sesCal('tik');
+      navigator.vibrate?.(20);
+    }
   }
 
   yanlisKapi(i) {
+    if (this.kilit) return;
     this.kilit = true;
+    this.hiz.ileri = 0;
     this.uc?.kapiReddet(i);
     sesCal('yanlis');
     navigator.vibrate?.([40, 60, 40]);
@@ -357,9 +459,9 @@ export class Labirent extends Phaser.Scene {
     setTimeout(() => flas?.classList.replace('kirmizi', 'karanlik'), 450);
     setTimeout(() => {
       if (!this.dom || this.durum !== 'oyun') return;
-      const g = bolgeGirisi(this.lab, bolgeNo(this.lab, this.konum.y));
-      Object.assign(this.konum, { x: g.x, y: g.y, yon: 2 });
-      this.uc?.konumla(g.x, g.y, 2, true);
+      const g = bolgeGirisi(this.lab, bolgeNo(this.lab, Math.round(this.konum.y)));
+      Object.assign(this.konum, { x: g.x, y: g.y, a: yonAci(2) });
+      this.uc?.poz(g.x, g.y, this.konum.a, 0, true);
       this.gezilen.add(`${g.x},${g.y}`);
       this.miniCiz();
       this.konumGonder('geri_don');
@@ -371,7 +473,16 @@ export class Labirent extends Phaser.Scene {
   konumGonder(olay = null, kapi = null, tekrar = false) {
     const p = this.konum;
     if (!tekrar) this.konumNo++;
-    this.kanal.gonder('l_konum', { tur: this.tur, n: this.konumNo, x: p.x, y: p.y, yon: p.yon, olay: tekrar ? null : olay, kapi });
+    this.sonGonderilen = `${p.x.toFixed(2)},${p.y.toFixed(2)},${p.a.toFixed(2)}`;
+    this.kanal.gonder('l_konum', {
+      tur: this.tur,
+      n: this.konumNo,
+      x: Math.round(p.x * 100) / 100,
+      y: Math.round(p.y * 100) / 100,
+      a: Math.round(p.a * 100) / 100,
+      olay: tekrar ? null : olay,
+      kapi,
+    });
   }
 
   bilgi(metin, sure = 1500) {
@@ -433,7 +544,7 @@ export class Labirent extends Phaser.Scene {
           </div>
         </div>
       </div>`;
-    this.yuruyenCiz = { x: this.konum.x, y: this.konum.y, aci: this.konum.yon };
+    this.yuruyenCiz = { x: this.konum.x, y: this.konum.y, a: this.konum.a };
     this.gecitDurumu();
     const dongu = () => {
       this.haritaCiz();
@@ -443,8 +554,7 @@ export class Labirent extends Phaser.Scene {
   }
 
   partnerKonumu(v) {
-    Object.assign(this.konum, { x: v.x, y: v.y, yon: v.yon });
-    this.gezilen.add(`${v.x},${v.y}`);
+    Object.assign(this.konum, { x: v.x, y: v.y, a: v.a });
     if (v.olay === 'kapi_acik') {
       const k = this.lab.kapilar[v.kapi];
       if (k) k.acik = true;
@@ -460,7 +570,7 @@ export class Labirent extends Phaser.Scene {
   }
 
   gecitDurumu() {
-    const simdiki = bolgeNo(this.lab, this.konum.y);
+    const simdiki = bolgeNo(this.lab, Math.round(this.konum.y));
     this.dom?.querySelectorAll('.lab-gecit').forEach((li) => {
       const i = Number(li.dataset.i);
       li.classList.toggle('simdi', i === simdiki);
@@ -502,7 +612,7 @@ export class Labirent extends Phaser.Scene {
       }
 
     // Yürüyenin bulunduğu bölge dışını hafif soluklaştır
-    const bolge = bolgeNo(L, this.konum.y);
+    const bolge = bolgeNo(L, Math.round(this.konum.y));
     const yuk = (L.Y - 1) / (L.gecitler.length + 1);
     g.fillStyle = 'rgba(43, 45, 66, 0.18)';
     if (bolge > 0) g.fillRect(0, 0, W, bolge * yuk * h);
@@ -568,13 +678,14 @@ export class Labirent extends Phaser.Scene {
     const y = this.yuruyenCiz;
     y.x += (this.konum.x - y.x) * 0.25;
     y.y += (this.konum.y - y.y) * 0.25;
-    let d = this.konum.yon - y.aci;
-    while (d > 2) d -= 4;
-    while (d < -2) d += 4;
-    y.aci += d * 0.25;
+    let d = this.konum.a - y.a;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    y.a += d * 0.25;
     const px = (y.x + 0.5) * h;
     const py = (y.y + 0.5) * h;
-    const a = (y.aci * Math.PI) / 2 - Math.PI / 2;
+    // Bakış yönü: kamera açısından harita açısına
+    const a = Math.atan2(-Math.cos(y.a), -Math.sin(y.a));
     g.fillStyle = 'rgba(212, 83, 126, 0.25)';
     g.beginPath();
     g.arc(px, py, h * (0.7 + Math.sin(an / 250) * 0.08), 0, Math.PI * 2);
