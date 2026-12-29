@@ -1904,3 +1904,7 @@ body.telefon-yatay #donUyari {
 .hesap-sil-uyari { margin: 4px 0 0; color: #f09595; font-weight: 700; }
 button.tehlike { background: #e2424a; color: #fff; }
 button.tehlike:hover { background: #c9353d; }
+
+/* Şifremi unuttum */
+.hata.basari { color: #a8e6b0; }
+.metin-btn.kucuk-link { font-size: 0.82rem; opacity: 0.8; margin-top: -6px; }

@@ -241,6 +241,26 @@ const metinler = {
     cizimBilinen: '{n}/{max} çizim bilindi',
 
     hataGiris: 'E-posta veya şifre hatalı.',
+    sifremiUnuttum: 'Şifremi unuttum',
+    sifreUnuttumAciklama: 'Hesabının e-posta adresini yaz. Şifreni yenilemen için bir bağlantı gönderelim.',
+    sifreBaglantisiGonder: 'Bağlantıyı gönder',
+    sifreBaglantisiGonderildi: 'Bu adrese kayıtlı bir hesap varsa bağlantı gönderildi. E-postanı kontrol et; gelmediyse spam klasörüne de bak.',
+    giriseDon: 'Girişe dön',
+    sifreBaglantiGecersiz: 'Bağlantının süresi dolmuş ya da geçersiz. Yeni bir bağlantı iste.',
+    yeniSifreBaslik: 'Yeni şifreni belirle',
+    yeniSifreAciklama: 'En az 6 karakterli yeni bir şifre seç.',
+    yeniSifre: 'Yeni şifre',
+    yeniSifreTekrar: 'Yeni şifre (tekrar)',
+    sifreyiKaydet: 'Şifreyi kaydet',
+    sifrelerAyniDegil: 'İki şifre aynı değil.',
+    sifreYenilendi: 'Şifren yenilendi',
+    sifreYenilendiAciklama: 'Artık yeni şifrenle giriş yapabilirsin.',
+    devam: 'Devam',
+    hataEposta: 'Geçerli bir e-posta adresi yaz.',
+    epostaOnaylanmadi: 'E-postanı henüz onaylamadın. Gelen kutundaki bağlantıya tıkla.',
+    onayTekrarGonder: 'Onay e-postasını tekrar gönder',
+    onayGonderildi: 'Onay e-postası tekrar gönderildi. Spam klasörüne de bak.',
+    hataCokIstek: 'Çok fazla deneme yapıldı. Birkaç dakika sonra tekrar dene.',
     hataKayitli: 'Bu e-posta zaten kayıtlı. Giriş yapmayı dene.',
     hataSifre: 'Şifre en az 6 karakter olmalı.',
     hataZaten: 'Zaten bir partnerle eşleşmişsin.',
@@ -490,6 +510,26 @@ const metinler = {
     cizimBilinen: '{n}/{max} drawings guessed',
 
     hataGiris: 'Wrong email or password.',
+    sifremiUnuttum: 'Forgot password',
+    sifreUnuttumAciklama: "Enter your account's email address and we'll send you a link to reset your password.",
+    sifreBaglantisiGonder: 'Send link',
+    sifreBaglantisiGonderildi: 'If an account exists for this address, a link was sent. Check your email, including the spam folder.',
+    giriseDon: 'Back to login',
+    sifreBaglantiGecersiz: 'This link expired or is invalid. Request a new one.',
+    yeniSifreBaslik: 'Set a new password',
+    yeniSifreAciklama: 'Choose a new password with at least 6 characters.',
+    yeniSifre: 'New password',
+    yeniSifreTekrar: 'New password (again)',
+    sifreyiKaydet: 'Save password',
+    sifrelerAyniDegil: "The two passwords don't match.",
+    sifreYenilendi: 'Password updated',
+    sifreYenilendiAciklama: 'You can now log in with your new password.',
+    devam: 'Continue',
+    hataEposta: 'Enter a valid email address.',
+    epostaOnaylanmadi: "You haven't confirmed your email yet. Click the link in your inbox.",
+    onayTekrarGonder: 'Resend confirmation email',
+    onayGonderildi: 'Confirmation email sent again. Check your spam folder too.',
+    hataCokIstek: 'Too many attempts. Try again in a few minutes.',
     hataKayitli: 'This email is already registered. Try logging in.',
     hataSifre: 'Password must be at least 6 characters.',
     hataZaten: 'You are already paired with a partner.',
@@ -536,6 +576,8 @@ export function dilDegistir() {
 export function hataMetni(hata) {
   const m = hata?.message || String(hata);
   if (m.includes('Invalid login credentials')) return t('hataGiris');
+  if (m.includes('Email not confirmed')) return t('epostaOnaylanmadi');
+  if (m.includes('rate limit') || m.includes('security purposes')) return t('hataCokIstek');
   if (m.includes('already registered')) return t('hataKayitli');
   if (m.includes('at least 6')) return t('hataSifre');
   if (m.includes('Zaten bir partnerle')) return t('hataZaten');

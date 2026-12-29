@@ -113,6 +113,10 @@ async function yonlendir() {
   const {
     data: { session },
   } = await supabase.auth.getSession();
+  // E-postadaki "şifreni yenile" bağlantısından gelindiyse
+  if (new URLSearchParams(location.search).get('sifre') === 'yeni') {
+    return session ? yeniSifreEkrani() : sifremiUnuttumEkrani('', t('sifreBaglantiGecersiz'));
+  }
   if (!session) return girisEkrani();
 
   // Play Store'daki "hesap silme" bağlantısından gelindiyse doğrudan silme ekranı
@@ -149,9 +153,24 @@ function girisEkrani() {
     <button id="anaBtn">${t(kayitModu ? 'kayitOl' : 'girisYap')}</button>
     <p id="hata" class="hata"></p>
     <button id="modBtn" class="metin-btn">${t(kayitModu ? 'hesapVar' : 'hesapYok')}</button>
+    ${kayitModu ? '' : `<button id="unuttumBtn" class="metin-btn kucuk-link">${t('sifremiUnuttum')}</button>`}
+    <button id="tekrarGonderBtn" class="metin-btn kucuk-link" hidden>${t('onayTekrarGonder')}</button>
   `,
     girisEkrani,
   );
+
+  document.getElementById('unuttumBtn')?.addEventListener('click', () =>
+    sifremiUnuttumEkrani(document.getElementById('eposta').value.trim()),
+  );
+  // E-postasını henüz onaylamamış kullanıcı onay e-postasını yeniden isteyebilir
+  document.getElementById('tekrarGonderBtn').onclick = (e) =>
+    islem(e.target, async () => {
+      const email = document.getElementById('eposta').value.trim();
+      if (!email) throw new Error(t('hataBos'));
+      const { error } = await supabase.auth.resend({ type: 'signup', email, options: { emailRedirectTo: location.origin } });
+      if (error) throw error;
+      document.getElementById('hata').textContent = t('onayGonderildi');
+    });
 
   document.getElementById('modBtn').onclick = () => {
     kayitModu = !kayitModu;
@@ -169,6 +188,9 @@ function girisEkrani() {
     islem(e.target, async () => {
       if (!kayitModu) {
         const { error } = await supabase.auth.signInWithPassword(bilgiler());
+        if (error?.message?.includes('Email not confirmed')) {
+          document.getElementById('tekrarGonderBtn').hidden = false;
+        }
         if (error) throw error;
         return yonlendir();
       }
@@ -177,7 +199,10 @@ function girisEkrani() {
       if (!ad) throw new Error(t('hataBos'));
       if (ad.length < 2 || ad.length > 20) throw new Error(t('hataAd'));
       // İsim kayıt bilgisine eklenir, veritabanı profili bununla oluşturur
-      const { data, error } = await supabase.auth.signUp({ ...giris, options: { data: { ad } } });
+      const { data, error } = await supabase.auth.signUp({
+        ...giris,
+        options: { data: { ad }, emailRedirectTo: location.origin },
+      });
       if (error) throw error;
       // E-posta onayı açıksa oturum hemen açılmaz
       if (!data.session) {
@@ -187,6 +212,78 @@ function girisEkrani() {
       await yonlendir();
     });
 }
+
+// Şifremi unuttum: e-postaya şifre yenileme bağlantısı gönderilir
+function sifremiUnuttumEkrani(onerilen = '', uyari = '') {
+  ekranAdi = 'sifreUnuttum';
+  ciz(
+    `
+    <h2>${t('sifremiUnuttum')}</h2>
+    <p class="alt">${t('sifreUnuttumAciklama')}</p>
+    <input id="eposta" type="email" placeholder="${t('eposta')}" autocomplete="email" />
+    <button id="gonderBtn">${t('sifreBaglantisiGonder')}</button>
+    <p id="hata" class="hata" aria-live="polite"></p>
+    <button id="geriBtn" class="metin-btn">${t('giriseDon')}</button>
+  `,
+    () => sifremiUnuttumEkrani(document.getElementById('eposta')?.value ?? onerilen),
+  );
+  const kutu = document.getElementById('eposta');
+  kutu.value = onerilen;
+  if (uyari) document.getElementById('hata').textContent = uyari;
+  document.getElementById('geriBtn').onclick = () => {
+    history.replaceState(null, '', location.pathname);
+    kayitModu = false;
+    girisEkrani();
+  };
+  document.getElementById('gonderBtn').onclick = (e) =>
+    islem(e.target, async () => {
+      const email = kutu.value.trim();
+      if (!email || !email.includes('@')) throw new Error(t('hataEposta'));
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${location.origin}/?sifre=yeni`,
+      });
+      if (error) throw error;
+      // Güvenlik: hesap var mı yok mu söylenmez, her durumda aynı mesaj
+      const hata = document.getElementById('hata');
+      hata.classList.add('basari');
+      hata.textContent = t('sifreBaglantisiGonderildi');
+    });
+}
+
+// E-postadaki bağlantıyla gelen kullanıcı yeni şifresini belirler
+function yeniSifreEkrani() {
+  ekranAdi = 'yeniSifre';
+  ciz(`
+    <h2>${t('yeniSifreBaslik')}</h2>
+    <p class="alt">${t('yeniSifreAciklama')}</p>
+    <input id="sifre1" type="password" placeholder="${t('yeniSifre')}" autocomplete="new-password" />
+    <input id="sifre2" type="password" placeholder="${t('yeniSifreTekrar')}" autocomplete="new-password" />
+    <button id="kaydetBtn">${t('sifreyiKaydet')}</button>
+    <p id="hata" class="hata" aria-live="polite"></p>
+  `);
+  document.getElementById('kaydetBtn').onclick = (e) =>
+    islem(e.target, async () => {
+      const s1 = document.getElementById('sifre1').value;
+      const s2 = document.getElementById('sifre2').value;
+      if (s1.length < 6) throw new Error(t('hataSifre'));
+      if (s1 !== s2) throw new Error(t('sifrelerAyniDegil'));
+      const { error } = await supabase.auth.updateUser({ password: s1 });
+      if (error) throw error;
+      history.replaceState(null, '', location.pathname);
+      ekranAdi = 'sifreYenilendi';
+      ciz(`
+        <h2>${t('sifreYenilendi')}</h2>
+        <p class="alt">${t('sifreYenilendiAciklama')}</p>
+        <button id="devamBtn">${t('devam')}</button>
+      `);
+      document.getElementById('devamBtn').onclick = () => yonlendir();
+    });
+}
+
+// Supabase bağlantıdan şifre yenileme oturumu açınca (bazı akışlarda adres parametresi kaybolabilir)
+supabase.auth.onAuthStateChange((olay) => {
+  if (olay === 'PASSWORD_RECOVERY' && ekranAdi !== 'yeniSifre') setTimeout(yeniSifreEkrani, 0);
+});
 
 // Eski hesaplar için bir kerelik isim seçimi
 function adEkrani(onerilen = '') {
