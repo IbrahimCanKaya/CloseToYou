@@ -115,6 +115,9 @@ async function yonlendir() {
   } = await supabase.auth.getSession();
   if (!session) return girisEkrani();
 
+  // Play Store'daki "hesap silme" bağlantısından gelindiyse doğrudan silme ekranı
+  if (location.hash === '#hesap-sil') return hesapSilEkrani();
+
   // İsmini henüz kendisi yazmamış kullanıcı (eski hesaplar) önce isim seçer
   const { data: profil } = await supabase
     .from('kullanicilar')
@@ -195,6 +198,7 @@ function adEkrani(onerilen = '') {
     <button id="kaydetBtn">${t('kaydet')}</button>
     <p id="hata" class="hata"></p>
     <button id="cikisBtn" class="metin-btn">${t('cikis')}</button>
+    <button class="metin-btn hesap-sil-btn">${t('hesabimiSil')}</button>
   `,
     () => adEkrani(document.getElementById('ad')?.value ?? onerilen),
   );
@@ -232,6 +236,7 @@ async function eslesmeEkrani() {
 
     <p id="hata" class="hata"></p>
     <button id="cikisBtn" class="metin-btn">${t('cikis')}</button>
+    <button class="metin-btn hesap-sil-btn">${t('hesabimiSil')}</button>
   `,
     eslesmeEkrani,
   );
@@ -374,6 +379,7 @@ async function anaEkran(ciftId, profilBilgisi) {
     </div>
     <p id="hata" class="hata"></p>
     <button id="cikisBtn" class="metin-btn">${t('cikis')}</button>
+    <button class="metin-btn hesap-sil-btn">${t('hesabimiSil')}</button>
   `,
     () => anaEkran(ciftId),
   );
@@ -656,6 +662,7 @@ function davetGoster(oyun, tohum, foto = null, zorluk = null) {
 
 // Ana ekran ve oda dışındaki genel mesajlar
 function anaMesajlar(tip, veri) {
+  if (tip === 'hesapSilindi') return partnerHesabiSildi();
   if (tip === 'davet' && ekranAdi === 'ana') davetGoster(veri.oyun, veri.tohum, veri.foto, veri.zorluk);
   if (tip === 'davet' && ['liderlik', 'album', 'sorular', 'profil'].includes(ekranAdi)) bekleyenDavet = veri;
   // Partner profil fotoğrafını değiştirdiyse ana ekranı tazele
@@ -1295,6 +1302,120 @@ async function odadanCik(partnereHaberVer) {
   gokyuzu.resume();
   muzikKis(false);
   await anaEkran(aktifCiftId);
+}
+
+// ---------------------------------------------------------
+// Hesap silme (Google Play şartı): hesabı ve bağlı bütün verileri kalıcı siler
+// ---------------------------------------------------------
+
+document.addEventListener('click', (e) => {
+  if (e.target.closest?.('.hesap-sil-btn')) hesapSilEkrani();
+});
+
+function hesapSilEkrani() {
+  ekranAdi = 'hesapSil';
+  const onay = t('hesapSilOnayKelime');
+  ciz(
+    `
+    <h2>${t('hesapSilBaslik')}</h2>
+    <p class="alt">${t('hesapSilAciklama')}</p>
+    <ul class="hesap-sil-liste">
+      <li>${t('hesapSilMadde1')}</li>
+      <li>${t('hesapSilMadde2')}</li>
+      <li>${t('hesapSilMadde3')}</li>
+    </ul>
+    <p class="hesap-sil-uyari">${t('hesapSilGeriAlinamaz')}</p>
+    <label for="hesapSilOnay" class="alt">${t('hesapSilYaz', { kelime: onay })}</label>
+    <input id="hesapSilOnay" autocomplete="off" autocapitalize="characters" placeholder="${onay}" />
+    <button id="hesapSilBtn" class="tehlike">${t('hesapSilDugme')}</button>
+    <p id="hata" class="hata" aria-live="polite"></p>
+    <button id="vazgecBtn" class="metin-btn">${t('vazgec')}</button>
+  `,
+    hesapSilEkrani,
+  );
+  const girdi = document.getElementById('hesapSilOnay');
+  girdi.oninput = () => (document.getElementById('hata').textContent = '');
+  document.getElementById('vazgecBtn').onclick = () => {
+    if (location.hash === '#hesap-sil') history.replaceState(null, '', location.pathname);
+    yonlendir();
+  };
+  document.getElementById('hesapSilBtn').onclick = (e) => {
+    const yazilan = girdi.value.trim().toLocaleUpperCase('tr');
+    if (yazilan !== onay.toLocaleUpperCase('tr')) {
+      document.getElementById('hata').textContent = t('hesapSilYanlis', { kelime: onay });
+      girdi.focus();
+      return;
+    }
+    islem(e.currentTarget, hesabiSil);
+  };
+}
+
+async function hesabiSil() {
+  const ciftId = aktifCiftId || (await supabase.rpc('aktif_cift_id')).data;
+  // 1) Çiftin fotoğraf dosyaları (albüm ve profil) depodan silinir
+  if (ciftId) {
+    for (const kova of ['album', 'profil']) {
+      try {
+        const { data } = await supabase.storage.from(kova).list(ciftId, { limit: 1000 });
+        const yollar = (data || []).filter((d) => d.name && d.id).map((d) => `${ciftId}/${d.name}`);
+        if (yollar.length) await supabase.storage.from(kova).remove(yollar);
+      } catch (hata) {
+        console.warn('Dosyalar silinemedi', kova, hata);
+      }
+    }
+  }
+  // 2) Partner açıksa haberi olsun
+  try {
+    kanal?.gonder('hesapSilindi');
+    await new Promise((coz) => setTimeout(coz, 300));
+  } catch {
+    /* önemli değil */
+  }
+  // 3) Hesap ve ona bağlı bütün kayıtlar sunucuda silinir
+  const { error } = await supabase.rpc('hesabi_sil');
+  if (error) throw error;
+
+  // 4) Uygulamayı temizle
+  sohbetiKapat();
+  (await gokyuzuHazir).ciftYildizlariniTemizle();
+  odaDurumu?.kapat();
+  odaDurumu = null;
+  await kanal?.kapat();
+  kanal = null;
+  kanalCiftId = null;
+  aktifCiftId = null;
+  await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+  if (location.hash === '#hesap-sil') history.replaceState(null, '', location.pathname);
+  ekranAdi = 'silindi';
+  ciz(`
+    <h2>${t('hesapSilindiBaslik')}</h2>
+    <p class="alt">${t('hesapSilindiAciklama')}</p>
+    <button id="tamamBtn">${t('tamam')}</button>
+  `);
+  document.getElementById('tamamBtn').onclick = girisEkrani;
+}
+
+// Partner hesabını sildi: eşleşme bitti, eşleşme ekranına dön
+async function partnerHesabiSildi() {
+  sohbetiKapat();
+  (await gokyuzuHazir).ciftYildizlariniTemizle();
+  odaDurumu?.kapat();
+  odaDurumu = null;
+  gokyuzu.resume();
+  muzikKis(false);
+  await kanal?.kapat();
+  kanal = null;
+  kanalCiftId = null;
+  aktifCiftId = null;
+  ekranAdi = 'partnerSildi';
+  ciz(`
+    <h2>${t('partnerSildiBaslik')}</h2>
+    <p class="alt" id="partnerSildiMetin"></p>
+    <button id="tamamBtn">${t('tamam')}</button>
+  `);
+  document.getElementById('partnerSildiMetin').textContent = t('partnerSildiAciklama', { ad: partnerAdi });
+  // Silme sunucuda bitsin diye kısa bekleyip yönlendir
+  document.getElementById('tamamBtn').onclick = () => setTimeout(yonlendir, 300);
 }
 
 async function cikisYap() {

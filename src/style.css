@@ -1896,3 +1896,11 @@ body.telefon-yatay #donUyari {
   .lab-joystick { width: 124px; height: 124px; }
   .lab-ipucu { font-size: 0.78rem; }
 }
+
+/* Hesap silme */
+.hesap-sil-btn { font-size: 0.8rem; opacity: 0.7; margin-top: -6px; }
+.hesap-sil-btn:hover { opacity: 1; }
+.hesap-sil-liste { margin: 0; padding-left: 1.2rem; text-align: left; color: var(--krem); line-height: 1.6; font-size: 0.92rem; }
+.hesap-sil-uyari { margin: 4px 0 0; color: #f09595; font-weight: 700; }
+button.tehlike { background: #e2424a; color: #fff; }
+button.tehlike:hover { background: #c9353d; }
