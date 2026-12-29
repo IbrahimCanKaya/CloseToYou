@@ -232,6 +232,17 @@ const EFEKTLER = {
   },
   // Son saniyeler: tik tak
   sayac: () => ton(1200, 0, 0.04, 'square', 0.035),
+  // Kayık kayaya çarptı: tok bir tahta sesi ve su şapırtısı
+  carp: () => {
+    ton(150, 0, 0.2, 'sine', 0.3, 55);
+    ton(260, 0, 0.08, 'triangle', 0.12, 120);
+    gurultu(0.02, 0.18, 0.1, 900);
+  },
+  // Nilüfer toplandı: tatlı bir pıt
+  nilufer: () => {
+    ton(880, 0, 0.12, 'sine', 0.14, 1320);
+    zil(NOTA.E6, 0.06, 0.4, 0.08);
+  },
 };
 
 export function sesCal(ad) {

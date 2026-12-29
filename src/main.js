@@ -140,6 +140,12 @@ async function yonlendir() {
 // 1. Giriş ekranı
 // ---------------------------------------------------------
 
+// Gizlilik politikası ve kullanım şartları bağlantıları (kayıtta kabul notu ile)
+function yasalBaglantilar(kayit = false) {
+  const linkler = `<a href="/gizlilik.html" target="_blank" rel="noopener">${t('gizlilik')}</a> · <a href="/gizlilik.html#sartlar" target="_blank" rel="noopener">${t('kullanimSartlari')}</a>`;
+  return `<p class="yasal">${kayit ? `${t('kayitKabul')}<br>` : ''}${linkler}</p>`;
+}
+
 let kayitModu = false; // giriş ekranı: false = giriş yap, true = kayıt ol
 
 function girisEkrani() {
@@ -155,6 +161,7 @@ function girisEkrani() {
     <button id="modBtn" class="metin-btn">${t(kayitModu ? 'hesapVar' : 'hesapYok')}</button>
     ${kayitModu ? '' : `<button id="unuttumBtn" class="metin-btn kucuk-link">${t('sifremiUnuttum')}</button>`}
     <button id="tekrarGonderBtn" class="metin-btn kucuk-link" hidden>${t('onayTekrarGonder')}</button>
+    ${yasalBaglantilar(kayitModu)}
   `,
     girisEkrani,
   );
@@ -296,6 +303,7 @@ function adEkrani(onerilen = '') {
     <p id="hata" class="hata"></p>
     <button id="cikisBtn" class="metin-btn">${t('cikis')}</button>
     <button class="metin-btn hesap-sil-btn">${t('hesabimiSil')}</button>
+    ${yasalBaglantilar()}
   `,
     () => adEkrani(document.getElementById('ad')?.value ?? onerilen),
   );
@@ -334,6 +342,7 @@ async function eslesmeEkrani() {
     <p id="hata" class="hata"></p>
     <button id="cikisBtn" class="metin-btn">${t('cikis')}</button>
     <button class="metin-btn hesap-sil-btn">${t('hesabimiSil')}</button>
+    ${yasalBaglantilar()}
   `,
     eslesmeEkrani,
   );
@@ -418,6 +427,7 @@ const OYUNLAR = [
   { id: 'tanima', ad: 'oyunTanima', hazir: true },
   { id: 'bumu', ad: 'oyunBumu', hazir: true },
   { id: 'labirent', ad: 'oyunLabirent', hazir: true },
+  { id: 'kayik', ad: 'oyunKayik', hazir: true },
 ];
 
 // profilBilgisi: partnerden az önce gelen profil yolu (veritabanını beklemeden kullanılır)
@@ -477,6 +487,7 @@ async function anaEkran(ciftId, profilBilgisi) {
     <p id="hata" class="hata"></p>
     <button id="cikisBtn" class="metin-btn">${t('cikis')}</button>
     <button class="metin-btn hesap-sil-btn">${t('hesabimiSil')}</button>
+    ${yasalBaglantilar()}
   `,
     () => anaEkran(ciftId),
   );
@@ -560,6 +571,7 @@ function oyunAdi(id) {
 async function davetEt(oyun) {
   if (oyun === 'tanima') return tanimaSecimi();
   if (oyun === 'labirent') return labirentSecimi();
+  if (oyun === 'kayik') return labirentSecimi('kayik');
   if (oyun === 'puzzle') {
     // Premium çift puzzle'ı albümündeki bir fotoğrafla da oynayabilir
     let liste = [];
@@ -690,12 +702,14 @@ function puzzleSecimi(liste) {
   });
 }
 
-// Kör labirent: zorluk seçimi (son seçilen hatırlanır)
-function labirentSecimi() {
+// Kör labirent ve İki Kürekçi: zorluk seçimi (her oyun için son seçilen hatırlanır)
+function labirentSecimi(oyun = 'labirent') {
+  const kayit = oyun === 'kayik' ? 'ctyKayikZorluk' : 'ctyLabZorluk';
+  const aciklama = oyun === 'kayik' ? 'kayikZorluk_' : 'labZorluk_';
   const alan = document.getElementById('davetAlani');
   let zorluk = 'kolay';
   try {
-    const z = localStorage.getItem('ctyLabZorluk');
+    const z = localStorage.getItem(kayit);
     if (ZORLUK_SIRASI.includes(z)) zorluk = z;
   } catch {
     /* önemli değil */
@@ -705,7 +719,7 @@ function labirentSecimi() {
       <p>${t('zorlukSec')}</p>
       <div class="zorluk-secimi" role="radiogroup">
         ${ZORLUK_SIRASI.map(
-          (z) => `<button role="radio" class="zorluk" data-z="${z}"><strong>${t('zorluk_' + z)}</strong><small>${t('labZorluk_' + z)}</small><small class="zorluk-yildiz">${'✦'.repeat({ kolay: 1, orta: 2, zor: 3 }[z])}</small></button>`,
+          (z) => `<button role="radio" class="zorluk" data-z="${z}"><strong>${t('zorluk_' + z)}</strong><small>${t(aciklama + z)}</small><small class="zorluk-yildiz">${'✦'.repeat({ kolay: 1, orta: 2, zor: 3 }[z])}</small></button>`,
         ).join('')}
       </div>
       <button id="labDavetBtn">${t('davetEt')}</button>
@@ -718,7 +732,7 @@ function labirentSecimi() {
     b.onclick = () => {
       zorluk = b.dataset.z;
       try {
-        localStorage.setItem('ctyLabZorluk', zorluk);
+        localStorage.setItem(kayit, zorluk);
       } catch {
         /* önemli değil */
       }
@@ -727,7 +741,7 @@ function labirentSecimi() {
   });
   goster();
   document.getElementById('vazgecBtn').onclick = () => (alan.innerHTML = '');
-  document.getElementById('labDavetBtn').onclick = () => davetGonder('labirent', null, zorluk);
+  document.getElementById('labDavetBtn').onclick = () => davetGonder(oyun, null, zorluk);
 }
 
 function davetGoster(oyun, tohum, foto = null, zorluk = null) {
@@ -1229,7 +1243,7 @@ async function odaAc(oyun, tohum, foto = null, zorluk = null) {
     .rpc('oturum_baslat', {
       p_oyun: oyun,
       p_oturum: String(tohum),
-      p_zorluk: oyun === 'puzzle' || oyun === 'labirent' ? zorluk || 'kolay' : null,
+      p_zorluk: oyun === 'puzzle' || oyun === 'labirent' || oyun === 'kayik' ? zorluk || 'kolay' : null,
     })
     .then(() => {});
   tekrar = { benimTohum: null, partnerTohum: null, benimFoto: null, partnerFoto: null, partnerGitti: false };
