@@ -541,6 +541,12 @@ export async function sahneKur(kap, nehir, ayar) {
     // Dik ekranda biraz daha geniş görüş
     kamera.fov = w / h < 0.9 ? 70 : 58;
     kamera.updateProjectionMatrix();
+    // Dik ekranda isimler küçük kalmasın
+    const b = w / h < 0.9 ? 1.7 : 1.15;
+    et0.scale.set(b, b * 0.31, 1);
+    et1.scale.set(b, b * 0.31, 1);
+    et0.position.x = -0.45 - b * 0.15;
+    et1.position.x = 0.45 + b * 0.15;
   }
   const gozcu = new ResizeObserver(boyutla);
   gozcu.observe(kap);

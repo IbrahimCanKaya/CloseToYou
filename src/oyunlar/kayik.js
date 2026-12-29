@@ -167,22 +167,22 @@ export class Kayik extends Phaser.Scene {
     const n = this.nehir.nilufer.length;
     this.dom.innerHTML = `
       <div class="kayik-oyun ${this.benSol ? 'sol' : 'sag'}">
-        <div class="lab-ust">
-          <span class="lab-etiket">🌸 <b class="kayik-nilufer">0/${n}</b> · 💥 <b class="kayik-carpma">0</b></span>
-          <span class="lab-sure">0:00</span>
+        <div class="kayik-3d"></div>
+        <div class="kayik-hud">
+          <div class="lab-ust">
+            <span class="lab-etiket">🌸 <b class="kayik-nilufer">0/${n}</b> · 💥 <b class="kayik-carpma">0</b></span>
+            <span class="lab-sure">0:00</span>
+          </div>
+          <div class="kayik-ilerleme" aria-hidden="true"><span></span><i>🛶</i><em>💗</em></div>
         </div>
-        <div class="kayik-ilerleme" aria-hidden="true"><span></span><i>🛶</i><em>💗</em></div>
-        <div class="kayik-3d">
-          <p class="lab-bilgi" aria-live="polite"></p>
-          <div class="kayik-sayim" aria-live="assertive"></div>
-        </div>
+        <p class="lab-bilgi kayik-bilgi" aria-live="polite"></p>
+        <div class="kayik-sayim" aria-live="assertive"></div>
         <div class="kayik-kontrol">
-          <div class="kayik-partner" aria-live="off"><span class="kayik-nokta"></span><span class="kayik-partner-yazi"></span></div>
+          <div class="kayik-partner"><span class="kayik-nokta"></span><span class="kayik-partner-yazi"></span></div>
           <button class="kayik-kurek" aria-pressed="false">
             <span class="kayik-kurek-ok">${this.benSol ? '⟲' : '⟳'}</span>
-            <span><strong>${this.benSol ? t('kayikSolKurek') : t('kayikSagKurek')}</strong><small>${t('kayikBasiliTut')}</small></span>
+            <span><strong>${this.benSol ? t('kayikSolKurek') : t('kayikSagKurek')}</strong><small>${t('kayikBasiliTut')}<span class="kayik-tus"> · ${t('kayikTusIpucu')}</span></small></span>
           </button>
-          <p class="lab-tus-ipucu">${t('kayikTusIpucu')}</p>
         </div>
       </div>`;
     this.dom.querySelector('.kayik-partner-yazi').textContent = t('kayikPartnerKurek', {
