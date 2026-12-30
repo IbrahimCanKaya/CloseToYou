@@ -1935,9 +1935,7 @@ button.tehlike:hover { background: #c9353d; }
 /* Açık renkli gökyüzünün üstünde de okunsun */
 body.odada:has(.kayik-dom) .cik-btn,
 body.odada:has(.kayik-dom) #sesKontrol button {
-  background: rgba(28, 29, 48, 0.6);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
+  background: rgba(28, 29, 48, 0.75);
 }
 /* Oyun tüm ekranı kaplar; sayaç üstte, kürek altta görüntünün üstünde durur */
 .kayik-oyun {
@@ -1950,13 +1948,6 @@ body.odada:has(.kayik-dom) #sesKontrol button {
   inset: 0;
   background: #f6dbe6;
 }
-.kayik-3d.sars { animation: kayikSars 0.35s ease-out; }
-@keyframes kayikSars {
-  0%, 100% { transform: none; }
-  25% { transform: translate(-6px, 3px); }
-  50% { transform: translate(5px, -2px); }
-  75% { transform: translate(-2px, 1px); }
-}
 .kayik-tuval { display: block; width: 100%; height: 100%; }
 .kayik-hud {
   position: absolute;
@@ -1966,9 +1957,7 @@ body.odada:has(.kayik-dom) #sesKontrol button {
   width: min(620px, calc(100% - 24px));
   padding: 8px 16px 12px;
   border-radius: 18px;
-  background: rgba(28, 29, 48, 0.55);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
+  background: rgba(28, 29, 48, 0.72);
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
 }
 .kayik-hud .lab-ust { font-size: 1rem; }
@@ -2047,9 +2036,7 @@ body.odada:has(.kayik-dom) #sesKontrol button {
   gap: 8px;
   padding: 8px 14px;
   border-radius: 99px;
-  background: rgba(28, 29, 48, 0.6);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
+  background: rgba(28, 29, 48, 0.75);
   font-size: 0.9rem;
   font-weight: 700;
   color: var(--lavanta);

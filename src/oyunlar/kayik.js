@@ -379,9 +379,6 @@ export class Kayik extends Phaser.Scene {
     navigator.vibrate?.(Math.round(20 + guc * 25));
     const el = this.dom?.querySelector('.kayik-carpma');
     if (el) el.textContent = String(this.carpma);
-    this.dom?.querySelector('.kayik-3d')?.classList.remove('sars');
-    void this.dom?.querySelector('.kayik-3d')?.offsetWidth;
-    this.dom?.querySelector('.kayik-3d')?.classList.add('sars');
   }
 
   niluferAlindi(i) {

@@ -45,6 +45,9 @@ export async function sahneKur(kap, nehir, ayar) {
   ren.toneMappingExposure = 1.05;
   ren.outputColorSpace = THREE.SRGBColorSpace;
   ren.domElement.className = 'kayik-tuval';
+  // İlk kare çizilene kadar da gökyüzü renginde dursun (beyaz parlama olmasın)
+  ren.setClearColor(hava.gokAlt, 1);
+  kap.style.background = hava.gokAlt;
   kap.append(ren.domElement);
 
   const sahne = new THREE.Scene();
@@ -669,7 +672,9 @@ export async function sahneKur(kap, nehir, ayar) {
     ren.render(sahne, kamera);
     dongu = requestAnimationFrame(ciz);
   }
-  dongu = requestAnimationFrame(ciz);
+  // Gölge ve malzemeler ilk karede derlenir: sayım başlamadan bir kez çiz
+  ren.compile(sahne, kamera);
+  ciz(performance.now());
 
   return {
     // Kayığın çizilecek durumu ve kürek güçleri (0-1)
