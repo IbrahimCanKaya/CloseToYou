@@ -130,6 +130,7 @@ async function yonlendir() {
     .maybeSingle();
   if (profil && !profil.ad_secildi) return adEkrani();
 
+  gunlukTemizlik();
   const { data: ciftId, error } = await supabase.rpc('aktif_cift_id');
   if (error) throw error;
   if (!ciftId) return eslesmeEkrani();
@@ -330,6 +331,7 @@ async function eslesmeEkrani() {
     <h2>${t('eslesmeBaslik')}</h2>
     <p class="alt">${t('eslesmeAciklama')}</p>
 
+    <div id="ayrilikBilgi"></div>
     <div id="kodAlani">
       <button id="kodBtn">${t('kodOlustur')}</button>
     </div>
@@ -364,6 +366,7 @@ async function eslesmeEkrani() {
     });
 
   document.getElementById('cikisBtn').onclick = cikisYap;
+  ayrilikBilgisiGoster();
 
   // Daha önce oluşturulmuş ve hâlâ bekleyen bir kod varsa onu göster
   const {
@@ -486,6 +489,7 @@ async function anaEkran(ciftId, profilBilgisi) {
     </div>
     <p id="hata" class="hata"></p>
     <button id="cikisBtn" class="metin-btn">${t('cikis')}</button>
+    <button class="metin-btn eslesme-bitir-btn">${t('eslesmeyiBitir')}</button>
     <button class="metin-btn hesap-sil-btn">${t('hesabimiSil')}</button>
     ${yasalBaglantilar()}
   `,
@@ -774,6 +778,7 @@ function davetGoster(oyun, tohum, foto = null, zorluk = null) {
 // Ana ekran ve oda dışındaki genel mesajlar
 function anaMesajlar(tip, veri) {
   if (tip === 'hesapSilindi') return partnerHesabiSildi();
+  if (tip === 'eslesmeBitti') return partnerEslesmeyiBitirdi();
   if (tip === 'davet' && ekranAdi === 'ana') davetGoster(veri.oyun, veri.tohum, veri.foto, veri.zorluk);
   if (tip === 'davet' && ['liderlik', 'album', 'sorular', 'profil'].includes(ekranAdi)) bekleyenDavet = veri;
   // Partner profil fotoğrafını değiştirdiyse ana ekranı tazele
@@ -1413,6 +1418,111 @@ async function odadanCik(partnereHaberVer) {
   gokyuzu.resume();
   muzikKis(false);
   await anaEkran(aktifCiftId);
+}
+
+// ---------------------------------------------------------
+// Eşleşmeyi bitirme: veriler 30 gün saklanır, aynı iki kişi tekrar eşleşirse geri gelir
+// ---------------------------------------------------------
+
+document.addEventListener('click', (e) => {
+  if (e.target.closest?.('.eslesme-bitir-btn')) eslesmeBitirEkrani();
+});
+
+function eslesmeBitirEkrani() {
+  ekranAdi = 'eslesmeBitir';
+  sohbetGorunur(false);
+  ciz(
+    `
+    <h2>${t('eslesmeBitirBaslik')}</h2>
+    <p class="alt" id="eslesmeBitirAciklama"></p>
+    <ul class="hesap-sil-liste">
+      <li>${t('eslesmeBitirMadde1')}</li>
+      <li id="eslesmeBitirMadde2"></li>
+      <li>${t('eslesmeBitirMadde3')}</li>
+    </ul>
+    <button id="eslesmeBitirBtn" class="tehlike">${t('eslesmeBitirDugme')}</button>
+    <p id="hata" class="hata" aria-live="polite"></p>
+    <button id="vazgecBtn" class="metin-btn">${t('vazgec')}</button>
+  `,
+    eslesmeBitirEkrani,
+  );
+  // Partnerin adı kullanıcı yazısı: textContent ile
+  document.getElementById('eslesmeBitirAciklama').textContent = t('eslesmeBitirAciklama', { ad: partnerAdi });
+  document.getElementById('eslesmeBitirMadde2').textContent = t('eslesmeBitirMadde2', { ad: partnerAdi });
+  document.getElementById('vazgecBtn').onclick = () => yonlendir();
+  document.getElementById('eslesmeBitirBtn').onclick = (e) => islem(e.currentTarget, eslesmeyiBitir);
+}
+
+async function eslesmeyiBitir() {
+  const { error } = await supabase.rpc('eslesmeyi_bitir');
+  if (error) throw error;
+  try {
+    kanal?.gonder('eslesmeBitti');
+    await new Promise((coz) => setTimeout(coz, 300));
+  } catch {
+    /* partner kapalıysa bir dahaki girişinde görür */
+  }
+  await eslesmeyiYereldeKapat();
+  ayrilikEkrani(t('eslesmeBittiBen', { ad: partnerAdi }));
+}
+
+// Partner eşleşmeyi bitirdi (açıkken haber geldi)
+async function partnerEslesmeyiBitirdi() {
+  await eslesmeyiYereldeKapat();
+  ayrilikEkrani(t('eslesmeBittiPartner', { ad: partnerAdi }));
+}
+
+// Kanal, oda, sohbet ve çiftin yıldızları kapatılır; kullanıcı hesabında kalır
+async function eslesmeyiYereldeKapat() {
+  sohbetiKapat();
+  (await gokyuzuHazir).ciftYildizlariniTemizle();
+  odaDurumu?.kapat();
+  odaDurumu = null;
+  gokyuzu.resume();
+  muzikKis(false);
+  await kanal?.kapat();
+  kanal = null;
+  kanalCiftId = null;
+  aktifCiftId = null;
+  premium = false;
+}
+
+function ayrilikEkrani(metin) {
+  ekranAdi = 'ayrilik';
+  ciz(`
+    <h2>${t('partnerSildiBaslik')}</h2>
+    <p class="alt" id="ayrilikMetin"></p>
+    <p class="alt kucuk">${t('eslesmeBittiGeri')}</p>
+    <button id="tamamBtn">${t('tamam')}</button>
+  `);
+  document.getElementById('ayrilikMetin').textContent = metin;
+  document.getElementById('tamamBtn').onclick = () => setTimeout(yonlendir, 200);
+}
+
+// Eşleşme ekranında: son 30 günde biten eşleşme varsa barışma hatırlatması
+async function ayrilikBilgisiGoster() {
+  try {
+    const { data } = await supabase.rpc('son_ayrilik');
+    const a = Array.isArray(data) ? data[0] : data;
+    const kutu = document.getElementById('ayrilikBilgi');
+    if (!a || !kutu) return;
+    kutu.innerHTML = `<div class="ayrilik-kutu"><span aria-hidden="true">💞</span><p></p></div>`;
+    kutu.querySelector('p').textContent = t('ayrilikBilgi', { ad: a.partner_ad || '?', gun: a.kalan_gun });
+  } catch {
+    /* bilgi gösterilemezse önemli değil */
+  }
+}
+
+// Süresi dolan ayrılıkların fotoğraflarını silen sunucu fonksiyonu: cihaz başına günde bir kez
+function gunlukTemizlik() {
+  try {
+    const bugun = new Date().toISOString().slice(0, 10);
+    if (localStorage.getItem('ctyTemizlik') === bugun) return;
+    localStorage.setItem('ctyTemizlik', bugun);
+    supabase.functions.invoke('temizlik').catch(() => {});
+  } catch {
+    /* önemli değil */
+  }
 }
 
 // ---------------------------------------------------------

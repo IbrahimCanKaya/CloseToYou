@@ -1898,8 +1898,27 @@ body.telefon-yatay #donUyari {
 }
 
 /* Hesap silme */
-.hesap-sil-btn { font-size: 0.8rem; opacity: 0.7; margin-top: -6px; }
-.hesap-sil-btn:hover { opacity: 1; }
+.hesap-sil-btn,
+.eslesme-bitir-btn { font-size: 0.8rem; opacity: 0.7; margin-top: -6px; }
+.hesap-sil-btn:hover,
+.eslesme-bitir-btn:hover { opacity: 1; }
+/* Eşleşme ekranında barışma hatırlatması */
+.ayrilik-kutu {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(242, 155, 185, 0.12);
+  border: 1px solid rgba(242, 155, 185, 0.35);
+  color: var(--krem);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+.ayrilik-kutu span { font-size: 1.2rem; line-height: 1.2; }
+.ayrilik-kutu p { margin: 0; }
+.alt.kucuk { font-size: 0.85rem; }
 .hesap-sil-liste { margin: 0; padding-left: 1.2rem; text-align: left; color: var(--krem); line-height: 1.6; font-size: 0.92rem; }
 .hesap-sil-uyari { margin: 4px 0 0; color: #f09595; font-weight: 700; }
 button.tehlike { background: #e2424a; color: #fff; }
