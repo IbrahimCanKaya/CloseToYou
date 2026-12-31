@@ -1973,6 +1973,10 @@ body.odada:has(.lab-yuruyen) #sesKontrol button { background: rgba(28, 29, 48, 0
   color: var(--krem);
   text-align: left;
 }
+/* Dik telefon: 3D görüntü üstte, joystick altta görüntünün dışında kendi alanında */
+@media (max-width: 600px) and (orientation: portrait) {
+  .lab-yuruyen .lab-3d { bottom: auto; height: min(100%, 138vw); border-radius: 0 0 26px 26px; }
+}
 @media (max-width: 600px) {
   .lab-yuruyen .lab-ust { top: 64px; padding: 8px 14px; }
   .lab-yuruyen .lab-3d .lab-bilgi { top: 120px; font-size: 0.95rem; }

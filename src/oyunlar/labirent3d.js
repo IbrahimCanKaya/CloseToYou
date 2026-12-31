@@ -344,6 +344,10 @@ export async function sahne3dKur(kap, lab) {
     const h = kap.clientHeight || 1;
     ren.setSize(w, h, false);
     kamera.aspect = w / h;
+    // Görüş açısı ekranın şekline göre: geniş ekranda kenarlar gerilmez, dar ekranda görüş daralmaz
+    const yatay = (104 * Math.PI) / 180;
+    const dikey = (2 * Math.atan(Math.tan(yatay / 2) / kamera.aspect) * 180) / Math.PI;
+    kamera.fov = Math.min(80, Math.max(62, dikey));
     kamera.updateProjectionMatrix();
   }
   const gozcu = new ResizeObserver(boyutla);
