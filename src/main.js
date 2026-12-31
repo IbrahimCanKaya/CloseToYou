@@ -431,6 +431,7 @@ const OYUNLAR = [
   { id: 'bumu', ad: 'oyunBumu', hazir: true },
   { id: 'labirent', ad: 'oyunLabirent', hazir: true },
   { id: 'kayik', ad: 'oyunKayik', hazir: true },
+  { id: 'bomba', ad: 'oyunBomba', hazir: true },
 ];
 
 // profilBilgisi: partnerden az önce gelen profil yolu (veritabanını beklemeden kullanılır)
@@ -576,6 +577,7 @@ async function davetEt(oyun) {
   if (oyun === 'tanima') return tanimaSecimi();
   if (oyun === 'labirent') return labirentSecimi();
   if (oyun === 'kayik') return labirentSecimi('kayik');
+  if (oyun === 'bomba') return labirentSecimi('bomba');
   if (oyun === 'puzzle') {
     // Premium çift puzzle'ı albümündeki bir fotoğrafla da oynayabilir
     let liste = [];
@@ -708,8 +710,8 @@ function puzzleSecimi(liste) {
 
 // Kör labirent ve İki Kürekçi: zorluk seçimi (her oyun için son seçilen hatırlanır)
 function labirentSecimi(oyun = 'labirent') {
-  const kayit = oyun === 'kayik' ? 'ctyKayikZorluk' : 'ctyLabZorluk';
-  const aciklama = oyun === 'kayik' ? 'kayikZorluk_' : 'labZorluk_';
+  const kayit = { kayik: 'ctyKayikZorluk', bomba: 'ctyBombaZorluk' }[oyun] || 'ctyLabZorluk';
+  const aciklama = { kayik: 'kayikZorluk_', bomba: 'bombaZorluk_' }[oyun] || 'labZorluk_';
   const alan = document.getElementById('davetAlani');
   let zorluk = 'kolay';
   try {
@@ -1248,7 +1250,7 @@ async function odaAc(oyun, tohum, foto = null, zorluk = null) {
     .rpc('oturum_baslat', {
       p_oyun: oyun,
       p_oturum: String(tohum),
-      p_zorluk: oyun === 'puzzle' || oyun === 'labirent' || oyun === 'kayik' ? zorluk || 'kolay' : null,
+      p_zorluk: ['puzzle', 'labirent', 'kayik', 'bomba'].includes(oyun) ? zorluk || 'kolay' : null,
     })
     .then(() => {});
   tekrar = { benimTohum: null, partnerTohum: null, benimFoto: null, partnerFoto: null, partnerGitti: false };

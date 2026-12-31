@@ -238,6 +238,19 @@ const EFEKTLER = {
     ton(260, 0, 0.08, 'triangle', 0.12, 120);
     gurultu(0.02, 0.18, 0.1, 900);
   },
+  // Bomba: kablo kesildi (makas sesi)
+  kes: () => {
+    gurultu(0, 0.06, 0.16, 3200);
+    ton(2200, 0.01, 0.04, 'square', 0.04, 900);
+  },
+  // Bomba patladı: tok bir "pof" ve konfeti çıtırtısı (korkutucu değil)
+  patlama: () => {
+    gurultu(0, 0.5, 0.4, 600);
+    ton(120, 0, 0.5, 'sine', 0.4, 40);
+    [NOTA.C6, NOTA.E6, NOTA.G6].forEach((f, i) => zil(f, 0.25 + i * 0.05, 0.4, 0.05));
+  },
+  // Bomba imha edildi: zafer arpeji
+  imha: () => [NOTA.C5, NOTA.E5, NOTA.G5, NOTA.C6, NOTA.E6, NOTA.G6].forEach((f, i) => zil(f, i * 0.08, 0.9, 0.13)),
   // Nilüfer toplandı: tatlı bir pıt
   nilufer: () => {
     ton(880, 0, 0.12, 'sine', 0.14, 1320);

@@ -10,6 +10,7 @@ const SAHNELER = {
   bumu: () => import('./oyunlar/bumu.js').then((m) => m.BuMu),
   labirent: () => import('./oyunlar/labirent.js').then((m) => m.Labirent),
   kayik: () => import('./oyunlar/kayik.js').then((m) => m.Kayik),
+  bomba: () => import('./oyunlar/bomba.js').then((m) => m.Bomba),
 };
 
 // ayarlar: { kanal, benimId, partnerId, partnerAdi, tohum, bitti(sureMs, ozet) }
