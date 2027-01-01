@@ -2902,3 +2902,131 @@ button.kk-sekme.aktif { background: #fbf3e8; color: #3b2f3f; border-color: #fbf3
   .g-kart > .g-bitki, .g-kart > .g-ikon { grid-row: 1 / 4; }
   .g-bitki { width: 44px; height: 56px; }
 }
+
+/* Davet bağlantısı */
+.davet-karsilama {
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(244, 194, 215, 0.18);
+  border: 1px solid rgba(244, 194, 215, 0.5);
+  color: var(--krem);
+  font-weight: 800;
+  font-size: 0.92rem;
+}
+.paylas-dugmeler { display: flex; flex-direction: column; gap: 8px; }
+a.dugme.whatsapp {
+  display: block;
+  padding: 14px;
+  border-radius: 999px;
+  background: #7ed9a0;
+  color: #123524;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+/* İlk açılış rehberi */
+.tanitim-ortu {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(18, 19, 32, 0.72);
+  animation: bGel 0.3s ease-out;
+  touch-action: pan-y;
+}
+.tanitim-ortu.kapaniyor { opacity: 0; transition: opacity 0.25s; }
+.tanitim-kutu {
+  position: relative;
+  width: min(100%, 380px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 30px 24px 24px;
+  border-radius: 28px;
+  background: linear-gradient(180deg, #34364f, #2b2d42);
+  border: 1px solid rgba(200, 182, 226, 0.35);
+  color: var(--krem);
+  text-align: center;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.4);
+}
+.tanitim-kutu.gecis .tanitim-gorsel, .tanitim-kutu.gecis h2, .tanitim-kutu.gecis p { animation: bGel 0.35s ease-out; }
+.tanitim-atla { position: absolute; top: 10px; right: 14px; width: auto; padding: 6px 10px; }
+.tanitim-gorsel { height: 150px; width: 100%; display: flex; align-items: center; justify-content: center; }
+.tanitim-baslik { margin: 0; font-size: 1.45rem; }
+.tanitim-metin { margin: 0; color: var(--lavanta); line-height: 1.45; min-height: 4.4em; }
+.tanitim-noktalar { display: flex; gap: 8px; }
+.tanitim-noktalar i { width: 8px; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.25); transition: width 0.25s; }
+.tanitim-noktalar i.aktif { width: 22px; background: var(--pembe); }
+.tanitim-emoji { font-size: 5rem; }
+.tanitim-bitki { height: 150px; }
+.tanitim-bitki svg { height: 100%; width: auto; }
+.tanitim-gokyuzu { position: relative; width: 190px; height: 140px; border-radius: 24px; background: radial-gradient(circle at 50% 40%, #4a4270, #26283d); overflow: hidden; }
+.tanitim-gokyuzu i { position: absolute; width: 8px; height: 8px; background: #fff4e6; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); animation: tParla 2.4s ease-in-out infinite; }
+.tanitim-gokyuzu i:nth-child(1) { left: 22%; top: 24%; }
+.tanitim-gokyuzu i:nth-child(2) { left: 70%; top: 18%; width: 12px; height: 12px; animation-delay: 0.4s; background: #f4c2d7; }
+.tanitim-gokyuzu i:nth-child(3) { left: 48%; top: 46%; animation-delay: 0.8s; background: #bde0fe; }
+.tanitim-gokyuzu i:nth-child(4) { left: 14%; top: 66%; width: 10px; height: 10px; animation-delay: 1.2s; }
+.tanitim-gokyuzu i:nth-child(5) { left: 78%; top: 62%; animation-delay: 1.6s; }
+.tanitim-gokyuzu b { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); font-size: 1.6rem; }
+@keyframes tParla { 50% { transform: scale(1.5); opacity: 0.6; } }
+
+/* Mağaza */
+.magaza-cuzdan { margin: -4px 0 0; font-size: 1.15rem; font-weight: 900; color: #ffd98a; }
+.magaza-sekmeler { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.magaza-sekme {
+  flex: 1 0 auto;
+  width: auto;
+  padding: 9px 12px;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--krem);
+  font-size: 0.85rem;
+}
+.magaza-sekme.aktif { background: var(--pembe); color: var(--gece); }
+.magaza-izgara { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.magaza-esya {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px;
+  border-radius: 18px;
+  background: rgba(255, 244, 230, 0.07);
+  border: 1px solid rgba(255, 244, 230, 0.14);
+  color: var(--krem);
+}
+.magaza-esya.secili { border-color: var(--pembe); box-shadow: 0 0 0 2px rgba(244, 194, 215, 0.35) inset; }
+.magaza-esya b { font-size: 0.88rem; }
+.magaza-esya button { padding: 9px 10px; font-size: 0.85rem; }
+.magaza-esya button.yetersiz { opacity: 0.6; }
+.magaza-esya button.premium-btn { background: linear-gradient(135deg, #cdb8f3, #9fd0f2); }
+.magaza-onizleme { width: 100%; height: 96px; display: flex; align-items: center; justify-content: center; border-radius: 14px; }
+.magaza-onizleme svg { height: 100%; width: auto; }
+.magaza-onizleme.o-gokyuzu { position: relative; overflow: hidden; }
+.magaza-onizleme.o-gokyuzu i { position: absolute; color: #fff4e6; font-style: normal; font-size: 0.8rem; }
+.magaza-onizleme.o-gokyuzu i:nth-child(1) { left: 22%; top: 20%; }
+.magaza-onizleme.o-gokyuzu i:nth-child(2) { left: 64%; top: 14%; font-size: 1rem; }
+.magaza-onizleme.o-gokyuzu i:nth-child(3) { left: 44%; top: 40%; font-size: 0.6rem; }
+.magaza-onizleme.o-yildiz { font-size: 3.2rem; color: #fff4e6; text-shadow: 0 0 18px rgba(255, 244, 230, 0.6); background: radial-gradient(circle, rgba(200, 182, 226, 0.2), transparent 70%); }
+.magaza-not { grid-column: 1 / -1; }
+@media (min-width: 900px) {
+  .kart.magaza-kart { max-width: 620px; }
+  .magaza-izgara { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.kart.ana .ana-alt { flex-wrap: wrap; }
+
+/* Bahçe: tohum seçimi */
+.tohum-secim { display: flex; flex-direction: column; gap: 4px; }
+.tohum-secim[hidden] { display: none; }
+.tohum-secim p { margin: 0; }
+.tohum-satir { display: flex; gap: 6px; overflow-x: auto; justify-content: center; flex-wrap: wrap; }
+.tohum-dugme { width: 44px; height: 54px; padding: 2px; border-radius: 12px; background: rgba(255, 255, 255, 0.07); border: 2px solid transparent; }
+.tohum-dugme svg { width: 100%; height: 100%; }
+.tohum-dugme.secili { border-color: var(--pembe); background: rgba(244, 194, 215, 0.18); }
+.tohum-dugme.ozel { background: rgba(255, 226, 122, 0.12); }
+@media (max-width: 480px) {
+  .kart.ana #magazaBtn { flex-basis: 100%; }
+}

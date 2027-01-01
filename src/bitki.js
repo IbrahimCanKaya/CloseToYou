@@ -1,10 +1,22 @@
 // Ortak bahçe: bitkileri SVG olarak çizer. 6 tür, 6 aşama (tohum → çiçek), solgun hâli de var.
 export const BITKI_ADLARI = {
-  tr: ['Lale', 'Ayçiçeği', 'Gül', 'Lavanta', 'Papatya', 'Kiraz ağacı'],
-  en: ['Tulip', 'Sunflower', 'Rose', 'Lavender', 'Daisy', 'Cherry tree'],
+  tr: ['Lale', 'Ayçiçeği', 'Gül', 'Lavanta', 'Papatya', 'Kiraz ağacı', 'Kalp çiçeği', 'Yıldız çiçeği'],
+  en: ['Tulip', 'Sunflower', 'Rose', 'Lavender', 'Daisy', 'Cherry tree', 'Heart flower', 'Star flower'],
 };
 
-const RENK = ['#f48fb5', '#ffd166', '#f47c8f', '#b49be8', '#ffffff', '#f9b8cf'];
+const RENK = ['#f48fb5', '#ffd166', '#f47c8f', '#b49be8', '#ffffff', '#f9b8cf', '#ff7a9c', '#ffe27a'];
+
+// Mağazadan alınan saksılar
+export const SAKSILAR = {
+  saksi_terakota: { renk: '#e7a08a' },
+  saksi_pembe: { renk: '#f4a9c4' },
+  saksi_lavanta: { renk: '#c3aee8' },
+  saksi_mavi: { renk: '#a9d3f3' },
+  saksi_nane: { renk: '#9fdcc0' },
+  saksi_kalpli: { renk: '#f7b9cf', desen: 'kalp' },
+  saksi_yildizli: { renk: '#5a5f95', desen: 'yildiz' },
+  saksi_altin: { renk: '#f2c66d', parlak: true },
+};
 
 // Büyüme gününden aşama: 0 tohum, 1 filiz, 2 fide, 3 genç, 4 tomurcuk, 5 çiçek
 export function asamaBul(buyume, hedef) {
@@ -21,13 +33,26 @@ function yaprak(x, y, aci, boy, renk) {
   return `<ellipse cx="${x}" cy="${y}" rx="${boy}" ry="${boy * 0.42}" fill="${renk}" transform="rotate(${aci} ${x} ${y})"/>`;
 }
 
-function saksi(renk = '#e7a08a') {
+function saksi(id) {
+  const sk = SAKSILAR[id] || SAKSILAR.saksi_terakota;
+  const renk = sk.renk;
+  let ek = '';
+  if (sk.desen === 'kalp') {
+    ek = [[74, 204], [100, 214], [126, 204], [88, 224], [114, 224]]
+      .map(([x, y]) => `<path d="M${x} ${y + 4} l-5 -5 a3 3 0 0 1 5 -4 a3 3 0 0 1 5 4 z" fill="#fff" opacity=".85"/>`).join('');
+  } else if (sk.desen === 'yildiz') {
+    ek = [[72, 202], [98, 214], [124, 201], [86, 226], [114, 226], [136, 218]]
+      .map(([x, y], i) => `<path d="M${x} ${y - 5} L${x + 1.6} ${y - 1.6} L${x + 5} ${y} L${x + 1.6} ${y + 1.6} L${x} ${y + 5} L${x - 1.6} ${y + 1.6} L${x - 5} ${y} L${x - 1.6} ${y - 1.6} Z" fill="${i % 2 ? '#ffe27a' : '#fff4e6'}"/>`).join('');
+  } else if (sk.parlak) {
+    ek = '<path d="M70 190 L80 190 L74 230 L66 230 Z" fill="rgba(255,255,255,.45)"/><path d="M86 190 L90 190 L86 230 L82 230 Z" fill="rgba(255,255,255,.3)"/>';
+  }
   return `
     <ellipse cx="100" cy="236" rx="58" ry="6" fill="rgba(0,0,0,.18)"/>
     <path d="M52 176 L148 176 L138 232 Q137 236 132 236 L68 236 Q63 236 62 232 Z" fill="${renk}"/>
     <path d="M52 176 L148 176 L146 188 L54 188 Z" fill="rgba(255,255,255,.18)"/>
     <rect x="46" y="166" width="108" height="16" rx="8" fill="${renk}"/>
     <rect x="46" y="166" width="108" height="6" rx="3" fill="rgba(255,255,255,.22)"/>
+    ${ek}
     <ellipse cx="100" cy="170" rx="50" ry="6" fill="#6b4a3a"/>`;
 }
 
@@ -54,6 +79,15 @@ function kafa(tur, x, y, acik, solgun) {
         <path d="M-10 -2 Q-8 -13 2 -12 Q11 -9 9 1 Q6 9 -2 8 Q-9 6 -8 -1 Q-6 -7 1 -6 Q6 -4 4 1 Q2 4 -2 2" fill="none" stroke="#d9506a" stroke-width="2.4" stroke-linecap="round"/></g>`;
     case 3: // lavanta
       return Array.from({ length: 7 }, (_, i) => `<ellipse cx="${x + (i % 2 ? 3 : -3)}" cy="${y - 6 + i * 6}" rx="${4.5 - i * 0.2}" ry="5.5" fill="${i % 3 ? r : '#9f84dc'}"/>`).join('');
+    case 6: // kalp çiçeği
+      return `<g transform="translate(${x} ${y}) scale(${d * 1.2})">
+        <path d="M0 14 C-22 0 -20 -20 -8 -20 C-3 -20 0 -15 0 -12 C0 -15 3 -20 8 -20 C20 -20 22 0 0 14 Z" fill="${r}"/>
+        <path d="M-9 -14 C-13 -13 -14 -8 -12 -5" stroke="rgba(255,255,255,.6)" stroke-width="3" fill="none" stroke-linecap="round"/></g>`;
+    case 7: // yıldız çiçeği (hafif parlar)
+      return `<g transform="translate(${x} ${y}) scale(${d * 1.2})">
+        <circle r="22" fill="${r}" opacity=".25"/>
+        <path d="M0 -19 L5.5 -6 L19 -6 L8 3 L12 17 L0 9 L-12 17 L-8 3 L-19 -6 L-5.5 -6 Z" fill="${r}" stroke="#f5c542" stroke-width="1.5" stroke-linejoin="round"/>
+        <circle r="4" fill="#fff8d6"/></g>`;
     case 4: // papatya
       return `<g transform="translate(${x} ${y}) scale(${d * 1.2})">${Array.from({ length: 12 }, (_, i) => `<ellipse cx="0" cy="-15" rx="4.5" ry="10" fill="#fff" stroke="#efe6f5" transform="rotate(${i * 30})"/>`).join('')}
         <circle r="8" fill="#ffc93c"/></g>`;
@@ -63,7 +97,7 @@ function kafa(tur, x, y, acik, solgun) {
 }
 
 // tur: 0-5, asama: 0-5, solgun: susuz kaldıysa
-export function bitkiSvg(tur, asama, { solgun = false, saksiRenk } = {}) {
+export function bitkiSvg(tur, asama, { solgun = false, saksi: saksiId } = {}) {
   const yesil = solgun ? '#b5b87a' : '#7fbf7a';
   const koyu = solgun ? '#9a9a63' : '#5fa35c';
   let govde = '';
@@ -114,5 +148,5 @@ export function bitkiSvg(tur, asama, { solgun = false, saksiRenk } = {}) {
   }
   return `<svg class="bitki-svg${solgun ? ' solgun' : ''}" viewBox="0 0 200 244" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <defs><pattern id="noktali" width="4" height="4" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="0.9" fill="rgba(0,0,0,.25)"/></pattern></defs>
-    ${govde}${saksi(saksiRenk)}</svg>`;
+    ${govde}${saksi(saksiId)}</svg>`;
 }

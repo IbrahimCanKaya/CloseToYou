@@ -27,6 +27,81 @@ class Gokyuzu extends Phaser.Scene {
     super('Gokyuzu');
   }
 
+  // Mağazadan seçilen gökyüzü teması: arka plan geçişi ve süsleri
+  temaUygula(ad = 'gok_gece') {
+    if (this.temaAdi === ad) return;
+    this.temaAdi = ad;
+    this.temaKatmani?.destroy();
+    const { width, height } = this.scale;
+    const katman = this.add.container(0, 0).setDepth(-10);
+    this.temaKatmani = katman;
+    const TEMA = {
+      gok_gunbatimi: [0x2a2340, 0x2a2340, 0xb86a7a, 0xd98f6f],
+      gok_aurora: [0x0f2236, 0x0f2236, 0x173a4a, 0x1c4a50],
+      gok_sakura: [0x35263f, 0x35263f, 0x6a4262, 0x8a5470],
+    }[ad];
+    if (!TEMA) return; // varsayılan gece
+    const g = this.add.graphics();
+    g.fillGradientStyle(TEMA[0], TEMA[1], TEMA[2], TEMA[3], 1);
+    g.fillRect(0, 0, width, height);
+    katman.add(g);
+    if (ad === 'gok_aurora') {
+      // Yavaşça dalgalanan kuzey ışıkları
+      [[0x7fe0b8, 0.2, 0.18], [0x7fb8f0, 0.32, 0.14], [0xb89cf0, 0.44, 0.1]].forEach(([renk, y, a], i) => {
+        const serit = this.add.ellipse(width / 2, height * y, width * 1.3, height * 0.16, renk, a).setAngle(-6 + i * 5);
+        katman.add(serit);
+        this.tweens.add({ targets: serit, scaleY: 1.6, alpha: a * 0.5, x: width / 2 + 80 * (i % 2 ? 1 : -1), duration: 5000 + i * 1300, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      });
+    } else if (ad === 'gok_sakura') {
+      // Süzülen sakura yaprakları
+      for (let i = 0; i < 26; i++) {
+        const yaprak = this.add.ellipse(Phaser.Math.Between(0, width), Phaser.Math.Between(-height, height), 14, 9, 0xf9b8cf, 0.75);
+        katman.add(yaprak);
+        this.tweens.add({
+          targets: yaprak,
+          y: height + 40,
+          x: `+=${Phaser.Math.Between(-220, 220)}`,
+          angle: Phaser.Math.Between(180, 720),
+          duration: Phaser.Math.Between(9000, 16000),
+          delay: Phaser.Math.Between(0, 8000),
+          repeat: -1,
+          onRepeat: () => yaprak.setPosition(Phaser.Math.Between(0, width), -30),
+        });
+      }
+    } else if (ad === 'gok_gunbatimi') {
+      const gunes = this.add.circle(width * 0.78, height * 1.02, height * 0.22, 0xffc48a, 0.35);
+      katman.add(gunes);
+      this.tweens.add({ targets: gunes, scale: 1.06, alpha: 0.45, duration: 4000, yoyo: true, repeat: -1 });
+    }
+  }
+
+  // Çiftin yıldızlarının şekli (mağazadan)
+  yildizSekliAyarla(ad = 'yildiz_dort') {
+    if (this.yildizSekli === ad) return;
+    this.yildizSekli = ad;
+    if (this.sonListe) this.ciftYildizlariniCiz(this.sonListe, null);
+  }
+
+  yildizGovdesi(x, y, b, renk) {
+    switch (this.yildizSekli) {
+      case 'yildiz_bes':
+        return this.add.star(x, y, 5, 6 * b, 15 * b, renk);
+      case 'yildiz_elmas':
+        return this.add.polygon(x, y, [0, -17 * b, 10 * b, 0, 0, 17 * b, -10 * b, 0], renk).setOrigin(0.5);
+      case 'yildiz_kalp': {
+        const k = this.add.graphics({ x, y });
+        const s = 1.05 * b;
+        k.fillStyle(renk, 1);
+        k.fillCircle(-6 * s, -4 * s, 7 * s);
+        k.fillCircle(6 * s, -4 * s, 7 * s);
+        k.fillTriangle(-12.6 * s, -1 * s, 12.6 * s, -1 * s, 0, 14 * s);
+        return k;
+      }
+      default:
+        return this.add.star(x, y, 4, 5 * b, 15 * b, renk);
+    }
+  }
+
   create() {
     const { width, height } = this.scale;
     const renkler = [RENK.krem, RENK.krem, RENK.lavanta, RENK.mavi, RENK.pembe];
@@ -134,7 +209,7 @@ class Gokyuzu extends Phaser.Scene {
       // Değerli yıldız (ör. zor puzzle) daha büyük ve parlak
       const b = 1 + 0.3 * ((yildiz.deger || 1) - 1);
       const hale = this.add.circle(n.x, n.y, 22 * b, renk, 0.18 + 0.05 * ((yildiz.deger || 1) - 1));
-      const govde = this.add.star(n.x, n.y, 4, 5 * b, 15 * b, renk);
+      const govde = this.yildizGovdesi(n.x, n.y, b, renk);
       katman.add([hale, govde]);
       this.tweens.add({
         targets: hale,

@@ -5,6 +5,7 @@ import { t, dil } from './dil.js';
 import { sesCal } from './ses.js';
 import { bitkiSvg, asamaBul, BITKI_ADLARI } from './bitki.js';
 import { GUNUN_SORULARI } from './gununSorulari.js';
+import { secili, sahipOlunanlar, esyaAdi } from './magaza.js';
 
 let c = null; // { ciz, ana, kanal, partnerAdi, premium, ekranAdi, ekranAdiAyarla, hataGoster, premiumTanitim }
 let ozet = null;
@@ -144,7 +145,7 @@ function kartlariCiz(alan) {
   else bahceDurum = t('gSulamaZamani');
   const k1 = kart('bahce', t('gBahce'), bahceDurum, !b.ben);
   const gorsel = el('div', 'g-bitki');
-  gorsel.innerHTML = bitkiSvg(b.bitki, asamaBul(b.buyume, b.hedef), { solgun: b.susuz >= 2 });
+  gorsel.innerHTML = bitkiSvg(b.bitki, asamaBul(b.buyume, b.hedef), { solgun: b.susuz >= 2, saksi: secili('saksi') });
   k1.prepend(gorsel);
   if (b.seri > 1) k1.append(el('span', 'g-seri', `🔥 ${b.seri}`));
 
@@ -208,14 +209,16 @@ export function gunlukMesaj(veri) {
     cevap: t('bildirimCevap', { ad }),
     mektup: t('bildirimMektup', { ad }),
     bulusma: t('bildirimBulusma', { ad }),
+    esya: veri.metin,
   }[veri.tur];
   if (!metin) return;
-  const ekranda = { sulama: 'bahce', cevap: 'soru', mektup: 'kapsul', bulusma: 'kapsul' }[veri.tur] === c.ekranAdi();
+  const ekranda = { sulama: 'bahce', cevap: 'soru', mektup: 'kapsul', bulusma: 'kapsul', esya: 'magaza' }[veri.tur] === c.ekranAdi();
   if (!ekranda) {
     balon(metin);
     sesCal('bildirim');
   }
   tarayiciBildirimi(metin);
+  if (veri.tur === 'esya') return;
   const e = c.ekranAdi();
   if (e === 'ana') gunlukAnaEkran();
   else if (e === 'bahce') bahceYukle();
@@ -239,6 +242,7 @@ export function bahceEkrani() {
     <h2>${t('bahceBaslik')}</h2>
     <p class="alt bahce-alt" id="bahceAlt">&nbsp;</p>
     <div class="bahce-sahne" id="bahceSahne"><div class="bahce-bitki" id="bahceBitki"></div><div class="bahce-damlalar" id="bahceDamla"></div></div>
+    <div id="tohumSecim" class="tohum-secim" hidden></div>
     <div class="bahce-cubuk"><div id="bahceCubuk"></div></div>
     <p class="alt kucuk" id="bahceKalan"></p>
     <div class="bahce-kisiler"><span id="bahceBen"></span><span id="bahceO"></span></div>
@@ -264,7 +268,7 @@ let bahce = null;
 
 async function bahceYukle() {
   try {
-    bahce = await rpc('bahce_durum');
+    [bahce, ozelTohumlar] = await Promise.all([rpc('bahce_durum'), sahipOlunanlar()]);
   } catch (e) {
     return c.hataGoster(e);
   }
@@ -278,7 +282,8 @@ function bahceCiz() {
   const asama = asamaBul(b.buyume, b.hedef);
   const solgun = b.susuz >= 2;
   document.getElementById('bahceAlt').textContent = `${bitkiAdi(b.bitki)} · ${t('asama' + asama)}`;
-  document.getElementById('bahceBitki').innerHTML = bitkiSvg(b.bitki, asama, { solgun });
+  document.getElementById('bahceBitki').innerHTML = bitkiSvg(b.bitki, asama, { solgun, saksi: secili('saksi') });
+  tohumSecimiCiz(b);
   document.getElementById('bahceCubuk').style.width = `${Math.round((b.buyume / b.hedef) * 100)}%`;
   document.getElementById('bahceKalan').textContent = t('bahceAcmasina', { n: b.hedef - b.buyume });
   const ben = document.getElementById('bahceBen');
@@ -298,9 +303,45 @@ function bahceCiz() {
   b.toplanan.forEach((tur) => {
     const k = el('div', 'bahce-raf-bitki');
     k.title = bitkiAdi(tur);
-    k.innerHTML = bitkiSvg(tur, 5);
+    k.innerHTML = bitkiSvg(tur, 5, { saksi: secili('saksi') });
     raf.append(k);
   });
+}
+
+// Bitki henüz tohumken türü seçilebilir; özel tohumlar mağazadan
+let ozelTohumlar = [];
+async function tohumSecimiCiz(b) {
+  const k = document.getElementById('tohumSecim');
+  if (!k) return;
+  if (b.buyume !== 0) {
+    k.hidden = true;
+    return;
+  }
+  k.hidden = false;
+  k.innerHTML = '';
+  const baslik = el('p', 'alt kucuk', t('tohumSec'));
+  k.append(baslik);
+  const satir = el('div', 'tohum-satir');
+  const turler = [0, 1, 2, 3, 4, 5];
+  if (ozelTohumlar.includes('tohum_kalp')) turler.push(6);
+  if (ozelTohumlar.includes('tohum_yildiz')) turler.push(7);
+  turler.forEach((tur) => {
+    const d = el('button', `tohum-dugme${tur === b.bitki ? ' secili' : ''}${tur >= 6 ? ' ozel' : ''}`);
+    d.title = bitkiAdi(tur);
+    d.innerHTML = bitkiSvg(tur, 5);
+    d.onclick = async () => {
+      if (tur === bahce.bitki) return;
+      try {
+        bahce = await rpc('bahce_tohum_sec', { p_tur: tur });
+        sesCal('tik');
+        bahceCiz();
+      } catch (e) {
+        c.hataGoster(e);
+      }
+    };
+    satir.append(d);
+  });
+  k.append(satir);
 }
 
 async function sula() {
@@ -338,7 +379,7 @@ function damlalar() {
 
 function bitkiActi(tur) {
   // Önce açmış hâli göster, sonra yeni tohuma geç
-  document.getElementById('bahceBitki').innerHTML = bitkiSvg(tur, 5);
+  document.getElementById('bahceBitki').innerHTML = bitkiSvg(tur, 5, { saksi: secili('saksi') });
   document.getElementById('bahceSahne').classList.add('acti');
   sesCal('imha');
   const k = el('div', 'bahce-acti');
@@ -707,12 +748,14 @@ export async function bildirimPaneli() {
       cevap: t('bildirimCevap', { ad }),
       mektup: t('bildirimMektup', { ad }),
       bulusma: t('bildirimBulusma', { ad }),
+      esya: t('bildirimEsya', { ad, esya: esyaAdi(b.veri?.esya) }),
     }[b.tip];
     if (!metin) return;
     const o = el('button', `bildirim-oge${b.okundu ? '' : ' yeni'}`);
     o.append(el('span', '', metin), el('small', '', onceYazi(b.olusturma)));
     o.onclick = () => {
       ort.remove();
+      if (b.tip === 'esya') return c.magaza?.();
       ({ sulama: bahceEkrani, cevap: soruEkrani, mektup: kapsulEkrani, bulusma: kapsulEkrani })[b.tip]();
     };
     liste.append(o);

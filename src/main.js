@@ -16,6 +16,8 @@ import {
 import { avatar, profilKaldir, profilSikayet, profilYukle } from './profil.js';
 import { efektAcKapa, muzikAcKapa, muzikKis, sesAyarlari, sesCal } from './ses.js';
 import { gunlukBaglam, gunlukAnaEkran, gunlukMesaj, bildirimPaneli } from './gunluk.js';
+import { tanitimGoster } from './tanitim.js';
+import { magazaBaglam, magazaEkrani, magazaMesaj, secimleriUygula } from './magaza.js';
 import { OZEL_SORU_SINIRI, SIK_UZUNLUK, SORU_UZUNLUK, ozelSoruEkle, ozelSoruSil, ozelSorulariListele } from './ozelSorular.js';
 
 // Günlük özellikler (bahçe, günün sorusu, kapsül) ekran yardımcılarını buradan alır
@@ -30,6 +32,20 @@ gunlukBaglam({
     sohbetGorunur(true);
   },
   hataGoster: (e) => hataGoster(e),
+  magaza: () => magazaEkrani(),
+});
+magazaBaglam({
+  ciz: (html, f) => ciz(html, f),
+  ana: () => anaEkran(aktifCiftId),
+  kanal: () => kanal,
+  partnerAdi: () => partnerAdi,
+  ekranAdi: () => ekranAdi,
+  ekranAdiAyarla: (ad) => {
+    ekranAdi = ad;
+    sohbetGorunur(true);
+  },
+  hataGoster: (e) => hataGoster(e),
+  premiumTanitim: () => premiumTanitim('magaza'),
 });
 // Uygulamaya geri dönünce (ör. ertesi gün) ana ekrandaki günlük kartlar tazelensin
 document.addEventListener('visibilitychange', () => {
@@ -128,6 +144,49 @@ async function islem(buton, fonksiyon) {
 // Yönlendirme: kullanıcının durumuna göre doğru ekranı açar
 // ---------------------------------------------------------
 
+// ---------------------------------------------------------
+// Davet bağlantısı: https://.../?davet=ABC123
+// Kod saklanır; kişi kayıt olup giriş yapınca otomatik eşleşir.
+// ---------------------------------------------------------
+const DAVET_ANAHTARI = 'ctyDavetKodu';
+(() => {
+  const q = new URLSearchParams(location.search);
+  const kod = (q.get('davet') || '').trim().toUpperCase();
+  if (/^[A-Z0-9]{6}$/.test(kod)) {
+    try {
+      localStorage.setItem(DAVET_ANAHTARI, kod);
+    } catch {
+      /* gizli sekme: yalnızca bu oturum için bellekte */
+    }
+    window.__davetKodu = kod;
+    q.delete('davet');
+    history.replaceState(null, '', location.pathname + (q.toString() ? `?${q}` : '') + location.hash);
+  }
+})();
+function davetKodu() {
+  try {
+    return localStorage.getItem(DAVET_ANAHTARI) || window.__davetKodu || null;
+  } catch {
+    return window.__davetKodu || null;
+  }
+}
+function davetKoduSil() {
+  window.__davetKodu = null;
+  try {
+    localStorage.removeItem(DAVET_ANAHTARI);
+  } catch {
+    /* sorun değil */
+  }
+}
+function davetBaglantisi(kod) {
+  return `${location.origin}/?davet=${encodeURIComponent(kod)}`;
+}
+// E-posta onay bağlantısı da davet kodunu taşısın (başka tarayıcıda açılırsa kaybolmasın)
+function donusAdresi() {
+  const kod = davetKodu();
+  return kod ? davetBaglantisi(kod) : location.origin;
+}
+
 async function yonlendir() {
   const {
     data: { session },
@@ -152,7 +211,19 @@ async function yonlendir() {
   gunlukTemizlik();
   const { data: ciftId, error } = await supabase.rpc('aktif_cift_id');
   if (error) throw error;
-  if (!ciftId) return eslesmeEkrani();
+  if (!ciftId) {
+    const kod = davetKodu();
+    if (kod) {
+      davetKoduSil();
+      const { error: eslesmeHatasi } = await supabase.rpc('kodla_eslesme', { kod });
+      if (!eslesmeHatasi) return yonlendir();
+      await eslesmeEkrani();
+      const kutu = document.getElementById('hata');
+      if (kutu) kutu.textContent = `${t('davetGecersiz')} ${hataMetni(eslesmeHatasi)}`;
+      return;
+    }
+    return eslesmeEkrani();
+  }
   return anaEkran(ciftId);
 }
 
@@ -168,11 +239,17 @@ function yasalBaglantilar(kayit = false) {
 
 let kayitModu = false; // giriş ekranı: false = giriş yap, true = kayıt ol
 
+let davetKarsilandi = false;
 function girisEkrani() {
+  if (davetKodu() && !davetKarsilandi) {
+    davetKarsilandi = true;
+    kayitModu = true;
+  }
   ciz(
     `
     <h1>CloseToYou</h1>
     <p class="alt">${t('slogan')}</p>
+    ${davetKodu() ? `<div class="davet-karsilama">💌 ${t('davetKarsilama')}</div>` : ''}
     ${kayitModu ? `<input id="ad" maxlength="20" placeholder="${t('adin')}" autocomplete="given-name" />` : ''}
     <input id="eposta" type="email" placeholder="${t('eposta')}" autocomplete="email" />
     <input id="sifre" type="password" placeholder="${t('sifre')}" autocomplete="${kayitModu ? 'new-password' : 'current-password'}" />
@@ -194,7 +271,7 @@ function girisEkrani() {
     islem(e.target, async () => {
       const email = document.getElementById('eposta').value.trim();
       if (!email) throw new Error(t('hataBos'));
-      const { error } = await supabase.auth.resend({ type: 'signup', email, options: { emailRedirectTo: location.origin } });
+      const { error } = await supabase.auth.resend({ type: 'signup', email, options: { emailRedirectTo: donusAdresi() } });
       if (error) throw error;
       document.getElementById('hata').textContent = t('onayGonderildi');
     });
@@ -228,7 +305,7 @@ function girisEkrani() {
       // İsim kayıt bilgisine eklenir, veritabanı profili bununla oluşturur
       const { data, error } = await supabase.auth.signUp({
         ...giris,
-        options: { data: { ad }, emailRedirectTo: location.origin },
+        options: { data: { ad }, emailRedirectTo: donusAdresi() },
       });
       if (error) throw error;
       // E-posta onayı açıksa oturum hemen açılmaz
@@ -386,6 +463,7 @@ async function eslesmeEkrani() {
 
   document.getElementById('cikisBtn').onclick = cikisYap;
   ayrilikBilgisiGoster();
+  tanitimGoster();
 
   // Daha önce oluşturulmuş ve hâlâ bekleyen bir kod varsa onu göster
   const {
@@ -407,10 +485,31 @@ function koduGoster(kod) {
   alan.innerHTML = `
     <p class="etiket">${t('kodunuz')}</p>
     <div class="kod"></div>
-    <p class="alt">${t('koduPaylas')}</p>
+    <p class="alt">${t('baglantiPaylas')}</p>
+    <div class="paylas-dugmeler">
+      <button id="paylasBtn">📤 ${t('davetGonder')}</button>
+      <a id="whatsappBtn" class="dugme whatsapp" target="_blank" rel="noopener">WhatsApp</a>
+      <button id="kopyalaBtn" class="ikincil">🔗 ${t('baglantiKopyala')}</button>
+    </div>
     <p class="bekleniyor">${t('partnerBekleniyor')}</p>
   `;
   alan.querySelector('.kod').textContent = kod;
+  const baglanti = davetBaglantisi(kod);
+  const metin = t('davetMetni');
+  document.getElementById('whatsappBtn').href = `https://wa.me/?text=${encodeURIComponent(`${metin} ${baglanti}`)}`;
+  const paylas = document.getElementById('paylasBtn');
+  if (navigator.share) {
+    paylas.onclick = () => navigator.share({ title: 'CloseToYou', text: metin, url: baglanti }).catch(() => {});
+  } else paylas.hidden = true;
+  document.getElementById('kopyalaBtn').onclick = async (e) => {
+    try {
+      await navigator.clipboard.writeText(baglanti);
+    } catch {
+      prompt(t('baglantiKopyala'), baglanti);
+    }
+    e.target.textContent = `✓ ${t('kopyalandi')}`;
+    setTimeout(() => e.target.isConnected && (e.target.textContent = `🔗 ${t('baglantiKopyala')}`), 2000);
+  };
 
   // Partner kodu girdi mi diye 3 saniyede bir kontrol et
   clearInterval(bekleyici);
@@ -461,11 +560,12 @@ async function anaEkran(ciftId, profilBilgisi) {
 
   const { data: cift, error } = await supabase
     .from('ciftler')
-    .select('kullanici1, kullanici2, premium, profil_yolu')
+    .select('kullanici1, kullanici2, premium, profil_yolu, secimler')
     .eq('id', ciftId)
     .single();
   if (error) throw error;
   premium = !!cift.premium;
+  secimleriUygula(cift.secimler);
   profilYolu = profilBilgisi !== undefined ? profilBilgisi : cift.profil_yolu || null;
 
   benimId = user.id;
@@ -508,6 +608,7 @@ async function anaEkran(ciftId, profilBilgisi) {
     <div class="ana-alt">
       <button id="siralamaBtn" class="ikincil siralama-btn">${t('siralama')}</button>
       <button id="albumBtn" class="ikincil siralama-btn">${t(premium ? 'album' : 'albumKilitli')}</button>
+      <button id="magazaBtn" class="ikincil siralama-btn">🛍️ ${t('magaza')}</button>
     </div>
     <p id="hata" class="hata"></p>
     <button id="cikisBtn" class="metin-btn">${t('cikis')}</button>
@@ -531,6 +632,7 @@ async function anaEkran(ciftId, profilBilgisi) {
   if (!profilYolu) profilBtn.append(Object.assign(document.createElement('span'), { className: 'profil-arti', textContent: '+' }));
   profilBtn.onclick = () => profilEkrani();
   document.getElementById('albumBtn').onclick = () => albumEkrani();
+  document.getElementById('magazaBtn').onclick = () => magazaEkrani();
   document.querySelectorAll('.oyun-kart[data-oyun]').forEach((btn) => {
     btn.onclick = () => davetEt(btn.dataset.oyun);
   });
@@ -542,6 +644,7 @@ async function anaEkran(ciftId, profilBilgisi) {
   }
   ekran.querySelector('.kart').classList.add('ana');
   document.getElementById('bildirimBtn').onclick = () => bildirimPaneli();
+  tanitimGoster();
   gunlukAnaEkran();
   await yildizlariGoster(ciftId);
 }
@@ -805,8 +908,13 @@ function anaMesajlar(tip, veri) {
   if (tip === 'hesapSilindi') return partnerHesabiSildi();
   if (tip === 'eslesmeBitti') return partnerEslesmeyiBitirdi();
   if (tip === 'davet' && ekranAdi === 'ana') davetGoster(veri.oyun, veri.tohum, veri.foto, veri.zorluk);
-  if (tip === 'davet' && ['liderlik', 'album', 'sorular', 'profil', 'bahce', 'soru', 'kapsul'].includes(ekranAdi)) bekleyenDavet = veri;
+  if (tip === 'davet' && ['liderlik', 'album', 'sorular', 'profil', 'bahce', 'soru', 'kapsul', 'magaza'].includes(ekranAdi)) bekleyenDavet = veri;
   if (tip === 'gunluk') gunlukMesaj(veri);
+  if (tip === 'magaza') {
+    const haber = magazaMesaj(veri);
+    if (haber) gunlukMesaj({ tur: 'esya', metin: haber });
+    if (ekranAdi === 'ana' && veri.secimler) gunlukAnaEkran();
+  }
   // Partner profil fotoğrafını değiştirdiyse ana ekranı tazele
   if (tip === 'profilDegisti') {
     profilYolu = veri.yol || null;
@@ -960,6 +1068,8 @@ function premiumTanitim(nereden) {
     <ul class="premium-liste">
       <li>📷 ${t('premiumAlbum')}</li>
       <li>✏️ ${t('premiumSorular')}</li>
+      <li>🌸 ${t('premiumTohum')}</li>
+      <li>💌 ${t('premiumMektup')}</li>
       <li>💞 ${t('premiumIkiniz')}</li>
     </ul>
     <button disabled>${t('premiumYakinda')}</button>
@@ -968,7 +1078,7 @@ function premiumTanitim(nereden) {
     () => premiumTanitim(nereden),
   );
   ekranAdi = 'album'; // sıralama/albüm gibi: gelen davet ana ekrana dönünce gösterilir
-  document.getElementById('geriBtn').onclick = () => anaEkran(aktifCiftId);
+  document.getElementById('geriBtn').onclick = () => (nereden === 'magaza' ? magazaEkrani() : anaEkran(aktifCiftId));
 }
 
 async function albumEkrani() {
