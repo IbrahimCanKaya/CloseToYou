@@ -251,6 +251,13 @@ const EFEKTLER = {
   },
   // Bomba imha edildi: zafer arpeji
   imha: () => [NOTA.C5, NOTA.E5, NOTA.G5, NOTA.C6, NOTA.E6, NOTA.G6].forEach((f, i) => zil(f, i * 0.08, 0.9, 0.13)),
+  // Bahçe sulandı: damla damla
+  su: () => [0, 0.09, 0.2, 0.27].forEach((d, i) => ton(1400 - i * 180, d, 0.09, 'sine', 0.1, 700 - i * 60)),
+  // Partnerden haber: yumuşak iki nota
+  bildirim: () => {
+    zil(NOTA.E6, 0, 0.4, 0.07);
+    zil(NOTA.G6, 0.12, 0.5, 0.06);
+  },
   // Nilüfer toplandı: tatlı bir pıt
   nilufer: () => {
     ton(880, 0, 0.12, 'sine', 0.14, 1320);

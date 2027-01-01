@@ -13,7 +13,7 @@ export const RENK = {
 let hazirCoz;
 export const gokyuzuHazir = new Promise((coz) => (hazirCoz = coz));
 
-const OYUN_RENGI = { puzzle: RENK.mavi, cizim: RENK.pembe };
+const OYUN_RENGI = { puzzle: RENK.mavi, cizim: RENK.pembe, bahce: 0xb8f0c8 }; // bahçede açan çiçeğin yıldızı yeşilimsi
 
 // 0-1 aralığından taşan değeri duvardan sekmiş gibi geri döndürür
 function sek(d) {

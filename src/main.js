@@ -15,7 +15,26 @@ import {
 } from './album.js';
 import { avatar, profilKaldir, profilSikayet, profilYukle } from './profil.js';
 import { efektAcKapa, muzikAcKapa, muzikKis, sesAyarlari, sesCal } from './ses.js';
+import { gunlukBaglam, gunlukAnaEkran, gunlukMesaj, bildirimPaneli } from './gunluk.js';
 import { OZEL_SORU_SINIRI, SIK_UZUNLUK, SORU_UZUNLUK, ozelSoruEkle, ozelSoruSil, ozelSorulariListele } from './ozelSorular.js';
+
+// Günlük özellikler (bahçe, günün sorusu, kapsül) ekran yardımcılarını buradan alır
+gunlukBaglam({
+  ciz: (html, f) => ciz(html, f),
+  ana: () => anaEkran(aktifCiftId),
+  kanal: () => kanal,
+  partnerAdi: () => partnerAdi,
+  ekranAdi: () => ekranAdi,
+  ekranAdiAyarla: (ad) => {
+    ekranAdi = ad;
+    sohbetGorunur(true);
+  },
+  hataGoster: (e) => hataGoster(e),
+});
+// Uygulamaya geri dönünce (ör. ertesi gün) ana ekrandaki günlük kartlar tazelensin
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && ekranAdi === 'ana') gunlukAnaEkran();
+});
 
 // Oda açıkken arka plandaki gökyüzü durdurulur, böylece tek oyun çizilir ve takılma olmaz
 const gokyuzu = baslatGokyuzu('oyun');
@@ -472,11 +491,13 @@ async function anaEkran(ciftId, profilBilgisi) {
 
   ciz(
     `
+    <button id="bildirimBtn" class="bildirim-dugme" aria-label="${t('bildirimler')}">🔔</button>
     <button id="profilBtn" class="profil-dugme" aria-label="${t('ciftProfili')}"></button>
     <h2 id="bagliMetni"></h2>
     <p class="durum"><span id="durumNokta" class="nokta"></span><span id="durumMetni"></span></p>
     <p id="yildizMetni" class="alt"></p>
     <div id="davetAlani"></div>
+    <div id="gunlukAlani" class="gunluk"></div>
     <div class="oyunlar">
       ${OYUNLAR.map(
         (o) => `<button class="oyun-kart" data-oyun="${o.id}" ${o.hazir ? '' : 'disabled'}>
@@ -520,6 +541,8 @@ async function anaEkran(ciftId, profilBilgisi) {
     bekleyenDavet = null;
   }
   ekran.querySelector('.kart').classList.add('ana');
+  document.getElementById('bildirimBtn').onclick = () => bildirimPaneli();
+  gunlukAnaEkran();
   await yildizlariGoster(ciftId);
 }
 
@@ -782,7 +805,8 @@ function anaMesajlar(tip, veri) {
   if (tip === 'hesapSilindi') return partnerHesabiSildi();
   if (tip === 'eslesmeBitti') return partnerEslesmeyiBitirdi();
   if (tip === 'davet' && ekranAdi === 'ana') davetGoster(veri.oyun, veri.tohum, veri.foto, veri.zorluk);
-  if (tip === 'davet' && ['liderlik', 'album', 'sorular', 'profil'].includes(ekranAdi)) bekleyenDavet = veri;
+  if (tip === 'davet' && ['liderlik', 'album', 'sorular', 'profil', 'bahce', 'soru', 'kapsul'].includes(ekranAdi)) bekleyenDavet = veri;
+  if (tip === 'gunluk') gunlukMesaj(veri);
   // Partner profil fotoğrafını değiştirdiyse ana ekranı tazele
   if (tip === 'profilDegisti') {
     profilYolu = veri.yol || null;
