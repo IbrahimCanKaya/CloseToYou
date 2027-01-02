@@ -1,6 +1,6 @@
 // İki Yolcu: canlı tapınak grafikleri (kendi tuvali, tam ekran, yüksek çözünürlük)
 // Sabit katman (duvar, taşlar, yosun) bölüm başında bir kez çizilir; sular, kapılar, ışıklar ve karakterler her karede.
-import { EN, BOY, SU_YUZEY, hucre, kapiAcik as kapiAcikMi, tetikAcik, govdeler, COKME_GECIKME, COKUK_SURE } from './yolcuUret.js';
+import { EN, BOY, HAVUZ_DIBI, hucre, kapiAcik as kapiAcikMi, tetikAcik, govdeler, COKME_GECIKME, COKUK_SURE } from './yolcuUret.js';
 
 const TEMALAR = [
   {
@@ -45,9 +45,9 @@ const TEMALAR = [
 ];
 
 const SIVI = {
-  '~': { ust: '#ff9cc9', alt: '#ff2f82', parilti: 'rgba(255,90,160,' },
-  '=': { ust: '#9fe0ff', alt: '#1f8fff', parilti: 'rgba(60,170,255,' },
-  x: { ust: '#c79bff', alt: '#7a2cff', parilti: 'rgba(160,80,255,' },
+  '~': { ust: '#ff8fc4', alt: '#ff1f7a', kenar: '#a8004a', parilti: 'rgba(255,60,150,' },
+  '=': { ust: '#8fe3ff', alt: '#0a84ff', kenar: '#004c9e', parilti: 'rgba(40,150,255,' },
+  x: { ust: '#c6ff6e', alt: '#3dbb1c', kenar: '#1e6b0a', parilti: 'rgba(120,255,60,' },
 };
 const DUGME_RENK = { a: '#ffb238', b: '#2fe0a0', c: '#c28bff', d: '#ffe14d', e: '#ff6a5c', f: '#35d6ff', g: '#ff8f3d', h: '#5cf0ff' };
 const OYUNCU = {
@@ -123,7 +123,7 @@ export function cizerKur(kap, d) {
 
   // ---------------------------------------------------------- sabit katman
   const sabit = document.createElement('canvas');
-  const kati = (x, y) => hucre(d, x, y) === '#' || hucre(d, x, y) === 'w';
+  const kati = (x, y) => { const c = hucre(d, x, y); return c === '#' || c === 'w' || c === '~' || c === '=' || c === 'x'; };
 
   function sabitCiz() {
     const olcek = Math.min(dpr, 1.5);
@@ -251,7 +251,8 @@ export function cizerKur(kap, d) {
       for (let x = 0; x < d.gen; x++) {
         if (!kati(x, y) || kati(x, y - 1)) continue;
         const c = hucre(d, x, y - 1);
-        if (c === '~' || c === '=' || c === 'x' || c === '/' || c === '\\') continue;
+        const bu = hucre(d, x, y);
+        if (bu === '~' || bu === '=' || bu === 'x' || c === '/' || c === '\\') continue;
         const px = x * T;
         const py = y * T;
         s.fillStyle = tema.ust[2];
@@ -350,13 +351,39 @@ export function cizerKur(kap, d) {
         const sag = c === '/'; // sağa doğru yükselir
         const ax = sag ? px : px + T; // alçak uç
         const ux = sag ? px + T : px; // yüksek uç
+        // Altı dolu değilse havada duran bir merdiven kirişi gibi ince bir taş şerit çiz
+        const alt = hucre(d, x, y + 1);
+        const havada = alt !== '#' && alt !== 'w';
+        const kal = T * 0.55;
         s.save();
         s.beginPath();
         s.moveTo(ax, py + T);
         s.lineTo(ux, py);
-        s.lineTo(ux, py + T);
+        if (havada) {
+          s.lineTo(ux, py + kal);
+          s.lineTo(ax, py + T + kal);
+        } else s.lineTo(ux, py + T);
         s.closePath();
         s.clip();
+        if (havada) {
+          s.fillStyle = tema.harc;
+          s.fillRect(px, py, T, T + kal);
+          for (let sira = 0; sira < 3; sira++) {
+            const yy = py + sira * (T / 2);
+            for (let i = -1; i < 2; i++) {
+              const xx = px + i * T + ((y * 2 + sira) % 2 ? T / 2 : 0);
+              s.fillStyle = tema.tas[Math.floor(rnd(Math.floor((xx + 10000) / T), y * 3 + sira, 4) * tema.tas.length)];
+              s.fillRect(xx + 1, yy + 1, T - 2, T / 2 - 2);
+            }
+          }
+          // Alt kenarda gölge
+          s.strokeStyle = 'rgba(0,0,0,.35)';
+          s.lineWidth = T * 0.12;
+          s.beginPath();
+          s.moveTo(ax, py + T + kal);
+          s.lineTo(ux, py + kal);
+          s.stroke();
+        }
         s.fillStyle = tema.harc;
         s.fillRect(px, py, T, T);
         for (let sira = 0; sira < 2; sira++) {
@@ -877,42 +904,65 @@ export function cizerKur(kap, d) {
         const py = y * T;
         if (c === '~' || c === '=' || c === 'x') {
           const S = SIVI[c];
-          const yuzey = py + SU_YUZEY * T - T * 0.08;
-          // Parlayan yüzey
+          // Sığ, kenarları eğik oyuk: yüzey zeminle aynı hizada
+          const sivi = (xx) => '~=x'.includes(hucre(d, xx, y)) && hucre(d, xx, y) !== '';
+          const solUc = !sivi(x - 1);
+          const sagUc = !sivi(x + 1);
+          const yuzey = py + T * 0.03;
+          const dip = py + HAVUZ_DIBI * T + T * 0.04;
+          const x0 = px + (solUc ? T * 0.02 : 0);
+          const x1 = px + T - (sagUc ? T * 0.02 : 0);
+          const d0 = px + (solUc ? T * 0.32 : 0);
+          const d1 = px + T - (sagUc ? T * 0.32 : 0);
+          // Oyuk (koyu kenar)
+          g.fillStyle = 'rgba(0,0,0,.55)';
+          g.beginPath();
+          g.moveTo(x0 - T * 0.03, py);
+          g.lineTo(d0 - T * 0.02, dip + T * 0.06);
+          g.lineTo(d1 + T * 0.02, dip + T * 0.06);
+          g.lineTo(x1 + T * 0.03, py);
+          g.closePath();
+          g.fill();
+          // Hafif parıltı
           g.save();
           g.globalCompositeOperation = 'lighter';
-          g.globalAlpha = 0.5 + 0.15 * Math.sin(an / 500 + x);
-          g.drawImage(isiklar[c], px - T * 0.6, yuzey - T * 1.1, T * 2.2, T * 1.6);
+          g.globalAlpha = 0.3 + 0.1 * Math.sin(an / 500 + x);
+          g.drawImage(isiklar[c], px - T * 0.5, yuzey - T * 0.8, T * 2, T * 1.1);
           g.restore();
-          const sg = g.createLinearGradient(0, yuzey, 0, py + T);
+          const dalga = (i) => yuzey + Math.sin(an / 220 + (x * 8 + i) * 0.55) * T * 0.025;
+          const sg = g.createLinearGradient(0, yuzey, 0, dip);
           sg.addColorStop(0, S.ust);
           sg.addColorStop(1, S.alt);
           g.fillStyle = sg;
           g.beginPath();
-          g.moveTo(px, py + T);
-          for (let i = 0; i <= 8; i++) {
-            const xx = px + (i / 8) * T;
-            g.lineTo(xx, yuzey + Math.sin(an / 220 + (x * 8 + i) * 0.55) * T * 0.05);
-          }
-          g.lineTo(px + T, py + T);
+          g.moveTo(d0, dip);
+          for (let i = 0; i <= 8; i++) g.lineTo(x0 + ((x1 - x0) * i) / 8, dalga(i));
+          g.lineTo(d1, dip);
           g.closePath();
           g.fill();
-          g.strokeStyle = 'rgba(255,255,255,.75)';
-          g.lineWidth = Math.max(1.5, T * 0.04);
+          g.strokeStyle = S.kenar;
+          g.lineWidth = Math.max(1, T * 0.04);
+          g.beginPath();
+          g.moveTo(x0, dalga(0));
+          g.lineTo(d0, dip);
+          g.lineTo(d1, dip);
+          g.lineTo(x1, dalga(8));
+          g.stroke();
+          g.strokeStyle = 'rgba(255,255,255,.8)';
+          g.lineWidth = Math.max(1.2, T * 0.035);
           g.beginPath();
           for (let i = 0; i <= 8; i++) {
-            const xx = px + (i / 8) * T;
-            const yy = yuzey + Math.sin(an / 220 + (x * 8 + i) * 0.55) * T * 0.05;
-            if (i === 0) g.moveTo(xx, yy);
-            else g.lineTo(xx, yy);
+            const xx = x0 + ((x1 - x0) * i) / 8;
+            if (i === 0) g.moveTo(xx, dalga(i));
+            else g.lineTo(xx, dalga(i));
           }
           g.stroke();
           // Kabarcıklar
           for (let k = 0; k < 2; k++) {
-            const f = ((an / 1400 + rnd(x, y, k) * 7) % 1);
+            const f = (an / 1400 + rnd(x, y, k) * 7) % 1;
             g.fillStyle = 'rgba(255,255,255,.6)';
             g.beginPath();
-            g.arc(px + T * (0.25 + 0.5 * rnd(x, y, k + 5)), py + T - f * T * 0.35, T * 0.035 * (1 - f * 0.5), 0, Math.PI * 2);
+            g.arc(px + T * (0.3 + 0.4 * rnd(x, y, k + 5)), dip - f * (dip - yuzey) * 0.8, T * 0.03 * (1 - f * 0.5), 0, Math.PI * 2);
             g.fill();
           }
         } else if ('abcdgh'.includes(c) && c) {

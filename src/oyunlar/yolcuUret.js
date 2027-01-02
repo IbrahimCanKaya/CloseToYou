@@ -34,7 +34,11 @@ export const BOY = 0.88;
 const ASANSOR_HIZ = 3.2;
 const TERAZI_HIZ = 0.45; // kefe oranı (0-1) / sn
 export const KALINLIK = 0.35; // hareketli gövdelerin kalınlığı
-export const SU_YUZEY = 0.62; // su yüzeyinin karedeki yüksekliği (0 üst, 1 alt)
+export const SU_YUZEY = 0.62; // (eski haritalar) su yüzeyinin karedeki yüksekliği
+// Havuzlar zemin bandının içine oyulmuştur: sıvı hücresinin üst yarısı sıvı, alt yarısı taş (havuzun dibi).
+export const SIVI = new Set(['~', '=', 'x']);
+export const SIVI_YUZEY = 0.05; // sıvı yüzeyi zeminle aynı hizada (ayak bunun altına inerse yanar)
+export const HAVUZ_DIBI = 0.35; // sığ havuzun dibi hücrenin üstünden bu kadar aşağıda
 const ITME_HIZ = 3.4;
 export const COKME_GECIKME = 0.7;
 export const COKUK_SURE = 3.2;
@@ -234,6 +238,11 @@ function kutuCakisir(dur, x0, y0, x1, y1, haric = -1) {
 function hucreCarpar(d, dur, x0, y0, x1, y1, kendi) {
   for (let y = Math.floor(y0); y <= Math.floor(y1 - 1e-6); y++) {
     for (let x = Math.floor(x0); x <= Math.floor(x1 - 1e-6); x++) {
+      // Havuzun dibi: hücrenin alt yarısı katı
+      if (SIVI.has(hucre(d, x, y))) {
+        if (y1 > y + HAVUZ_DIBI + 1e-6) return true;
+        continue;
+      }
       if (kati(d, dur, x, y)) {
         // Kapanan kapı (ya da geri gelen taş) içindeki oyuncuyu sıkıştırmasın
         if (kendi && 'ABCDEFGHuvo'.includes(hucre(d, x, y)) && kendi.icinde?.(x, y)) continue;
@@ -253,7 +262,10 @@ function engelUstu(d, dur, x0, y0, x1, y1) {
   let ust = null;
   for (let y = Math.floor(y0); y <= Math.floor(y1 - 1e-6); y++) {
     for (let x = Math.floor(x0); x <= Math.floor(x1 - 1e-6); x++) {
-      if (kati(d, dur, x, y)) ust = ust === null ? y : Math.min(ust, y);
+      let u = null;
+      if (SIVI.has(hucre(d, x, y))) u = y1 > y + HAVUZ_DIBI + 1e-6 ? y + HAVUZ_DIBI : null;
+      else if (kati(d, dur, x, y)) u = y;
+      if (u !== null) ust = ust === null ? u : Math.min(ust, u);
     }
   }
   return ust;
@@ -422,8 +434,13 @@ export function oyuncuAdimi(d, dur, o, girdi, dt, govdeHareket = []) {
       const k = dur.kutu.find((b) => o.x + yarim > b.x && o.x - yarim < b.x + 1 && b.y >= o.y - 0.05 && b.y <= ny);
       if (k) ny = k.y;
       else {
-        ny = Math.floor(ny);
-        while (kutuCarpar(d, dur, o.x - yarim, ny - BOY, o.x + yarim, ny, kendi) && ny > o.y - 1) ny -= 1;
+        // Ayağın altındaki en üst katı yüzey (tam kare ya da havuz dibi)
+        const ust = engelUstu(d, dur, o.x - yarim, o.y - 0.05, o.x + yarim, ny);
+        if (ust !== null && ust >= o.y - 0.06) ny = ust;
+        else {
+          ny = Math.floor(ny);
+          while (kutuCarpar(d, dur, o.x - yarim, ny - BOY, o.x + yarim, ny, kendi) && ny > o.y - 1) ny -= 1;
+        }
       }
       o.vy = 0;
       o.yerde = true;
@@ -451,7 +468,8 @@ export function oyuncuAdimi(d, dur, o, girdi, dt, govdeHareket = []) {
       const c = hucre(d, cx, r);
       if (!EGIM.has(c)) continue;
       const yz = egimYuzeyi(c, o.x, r);
-      if ((o.y >= yz - 0.01 && o.y <= yz + 0.75) || (eskiYerde && o.y < yz && yz - o.y < 0.55)) {
+      // Yerdeyken yalnızca küçük farkta yapış (rampanın altından geçerken yukarı çekilmesin)
+      if ((o.y >= yz - 0.01 && o.y <= yz + (eskiYerde ? 0.3 : 0.75)) || (eskiYerde && o.y < yz && yz - o.y < 0.55)) {
         o.y = yz;
         o.vy = 0;
         o.yerde = true;
@@ -463,9 +481,10 @@ export function oyuncuAdimi(d, dur, o, girdi, dt, govdeHareket = []) {
 
   // Tehlike: ayağının değdiği hücreler (su zemin hizasında)
   // Su yüzeyi karenin alt kısmındadır: ayak yüzeye değince (üstünden zıplarken değil)
+  // Tehlike: ayak, oyuğun içindeki sıvının yüzeyinin altına indiyse
   let olum = false;
-  const ayakY = Math.floor(o.y - 0.1);
-  if (o.y > ayakY + SU_YUZEY) {
+  const ayakY = Math.floor(o.y - 0.02);
+  if (o.y > ayakY + SIVI_YUZEY) {
     for (const x of [Math.floor(o.x - 0.1), Math.floor(o.x + 0.1)]) {
       const c = hucre(d, x, ayakY);
       if (c === 'x' || (c === '~' && o.renk === 'mavi') || (c === '=' && o.renk === 'pembe')) olum = true;

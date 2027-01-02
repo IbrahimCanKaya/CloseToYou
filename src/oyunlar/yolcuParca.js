@@ -152,15 +152,14 @@ function dene(r, A, tohum, deneme) {
       kontrol.push({ b, pembe: px(ilk === 'P' ? 0.5 : 1.5), mavi: px(ilk === 'P' ? 1.5 : 0.5) });
       j0 = 3;
     } else {
-      const yer = { rampa: [0.55, 1.35], ruzgar: [4.4, 5.2], asansor: [3.3, 3.8] }[gelis];
+      const yer = { rampa: [3.8, 4.6], ruzgar: [4.4, 5.2], asansor: [3.3, 3.8] }[gelis];
       kontrol.push({ b, pembe: px(yer[0]), mavi: px(yer[1]) });
     }
     if (gelis === 'baslangic') {
       /* yukarıda */
     } else if (gelis === 'rampa') {
-      // Alttan gelen rampanın tepesi: 0-1 iniş düzlüğü, 2 rampa tepesi, 3 baş boşluğu → üstünden atla
-      ikisi({ git: 0.8 }, { kos: 1.5 }, { zip: 4.7 });
-      j0 = 5;
+      // Alttan köşe basamaklarıyla gelindi: delik 1-2'de, j=3.7'ye inildi
+      j0 = 6;
     } else if (gelis === 'ruzgar') {
       // Rüzgârla yukarı süzülüp kat başına in (0-1 boşluk, rüzgâr 1-2'de)
       j0 = 6;
@@ -177,7 +176,7 @@ function dene(r, A, tohum, deneme) {
       asansorHarf = H_.tut.pop() || null;
       if (!asansorHarf) son = 'rampa';
     }
-    const jSon = son === 'rampa' ? L - 9 : son === 'asansor' ? L - 6 : son === 'ruzgar' ? L - 5 : L - 5;
+    const jSon = son === 'rampa' ? L - 10 : son === 'asansor' ? L - 6 : son === 'ruzgar' ? L - 5 : L - 5;
 
     // --- parçalar
     let j = j0;
@@ -223,16 +222,31 @@ function dene(r, A, tohum, deneme) {
     }
     const tur = son;
     if (tur === 'rampa') {
-      // Rampa: e0..e0+K eğik hücreler (her biri bir satır yukarı), en üstteki bir üst bandın içinde
-      const e0 = L - 8;
+      // Köşe basamakları: kat sonunda kısa eğimlerle iki kat yüksel, düzlük, iki kat daha, sonra
+      // üst kattaki iki karelik delikten zıplayarak yukarı çık. Aşağı inmek için delikten düşülür.
+      //   j=L-9,L-8: eğim 0→2 · L-7,L-6: düzlük (2) · L-5,L-4: eğim 2→4 · L-3..L-1: düzlük (4)
       const egik = yon > 0 ? '/' : '\\';
-      for (let q = 0; q <= K; q++) {
-        koy(e0 + q, yur - q, egik);
-        for (let y = yur - q + 1; y <= yur; y++) koy(e0 + q, y, '#');
-      }
-      for (const jj of [L - 2, L - 1]) for (let y = b - K; y <= yur; y++) koy(jj, y, '#');
-      koy(e0 + K - 1, b - K - 1, '.'); // baş çarpmasın diye üst bantta açıklık
-      ikisi({ kos: e0 + 0.4 }, { kos: L - 1.6 }, { git: L - 1.5 });
+      const sutun = (jj, h) => {
+        for (let y = yur - h + 1; y <= yur; y++) koy(jj, y, '#');
+      };
+      const egim = (jj, h) => {
+        // h: eğimin altındaki dolu yükseklik
+        sutun(jj, h);
+        koy(jj, yur - h, egik);
+      };
+      egim(L - 9, 0);
+      egim(L - 8, 1);
+      sutun(L - 7, 2);
+      sutun(L - 6, 2);
+      egim(L - 5, 2);
+      egim(L - 4, 3);
+      for (const jj of [L - 3, L - 2, L - 1]) sutun(jj, 4);
+      const ub = bant(i + 1);
+      koy(L - 3, ub, '.');
+      koy(L - 2, ub, '.');
+      const ustPx = (u) => (yon > 0 ? W - 1 - u : 1 + u);
+      ikisi({ kos: L - 2.6 }, { git: L - 2 });
+      for (const renk of ['pembe', 'mavi']) ham(renk, { zip: ustPx(3.7) }, { bekle: ({ o }) => o[renk].yerde && Math.abs(o[renk].y - ub) < 0.1 });
     } else if (tur === 'ruzgar') {
       // Rüzgâr bacası: kat sonunda iki rüzgâr taşı, üst bantta iki kare delik
       const ub = bant(i + 1);
@@ -326,7 +340,7 @@ function parcaKur(ad, k) {
     const w = pw + 4;
     if (kalan < w) return null;
     const sahip = renk();
-    for (let i = 0; i < pw; i++) koy(j + 2 + i, yur, SU[sahip]);
+    for (let i = 0; i < pw; i++) koy(j + 2 + i, b, SU[sahip]);
     if (r() < 0.7) koy(j + 2 + Math.floor(pw / 2), elmasY, ELMAS[DIGER[sahip]]);
     adim(sahip, { kos: j + w - 0.2 });
     adim(DIGER[sahip], { kos: j + 1.3 }, { zip: j + 2 + pw + 0.9 }, { kos: j + w - 0.2 });
@@ -336,8 +350,8 @@ function parcaKur(ad, k) {
     const w = 11;
     if (kalan < w) return null;
     const ilk = renk();
-    for (const d of [2, 3]) koy(j + d, yur, SU[ilk]);
-    for (const d of [6, 7]) koy(j + d, yur, SU[DIGER[ilk]]);
+    for (const d of [2, 3]) koy(j + d, b, SU[ilk]);
+    for (const d of [6, 7]) koy(j + d, b, SU[DIGER[ilk]]);
     if (r() < 0.6) koy(j + 2, elmasY, ELMAS[DIGER[ilk]]);
     if (r() < 0.6) koy(j + 7, elmasY, ELMAS[ilk]);
     adim(ilk, { kos: j + 5 }, { kos: j + 5.3 }, { zip: j + 8.9 }, { kos: j + w - 0.2 });
@@ -348,7 +362,7 @@ function parcaKur(ad, k) {
     const bw = r() < 0.3 + zor * 0.5 ? 3 : 2;
     const w = bw + 5;
     if (kalan < w) return null;
-    for (let i = 0; i < bw; i++) koy(j + 2 + i, yur, 'x');
+    for (let i = 0; i < bw; i++) koy(j + 2 + i, b, 'x');
     if (r() < 0.6) koy(j + 2 + Math.floor(bw / 2), elmasY, ELMAS[renk()]);
     ikisi({ kos: j + 1.3 }, { zip: j + 2 + bw + 0.9 }, { kos: j + w - 0.2 });
     return { w };
@@ -393,13 +407,14 @@ function parcaKur(ad, k) {
     u += bosluk();
     const w = u + 2;
     if (kalan < w) return null;
-    for (let q = 2; q < u; q++) koy(j + q, yur, 'x');
+    for (let q = 2; q < u; q++) koy(j + q, b, 'x');
     const renkler = ['pembe', 'mavi'];
     let onceSon = 1.7;
     const yol = [];
     for (const t of plan) {
       for (let q = 0; q < t.gen; q++) {
         koy(j + t.u + q, yur, tas);
+        if (tas === '#') koy(j + t.u + q, b, '#'); // taş, oyuğun dibinden yükselen sütun
         if (t.h === 2) koy(j + t.u + q, yur - 1, tas);
       }
       if (r() < 0.45) koy(j + t.u, yur - t.h - 2, ELMAS[renkler[Math.floor(r() * 2)]]);
@@ -498,8 +513,8 @@ function parcaKur(ad, k) {
     const cw = 7 + Math.floor(r() * (2 + zor * 3));
     const w = cw + 4;
     if (kalan < w) return null;
-    for (let q = 2; q < 2 + cw; q++) koy(j + q, yur, 'x');
-    const pw = zor > 0.6 && r() < 0.5 ? 1.6 : 2;
+    for (let q = 2; q < 2 + cw; q++) koy(j + q, b, 'x');
+    const pw = zor > 0.6 && r() < 0.5 ? 1.8 : 2;
     const per = Math.max(3.2, 5.4 - zor * 2) + (cw - 7) * 0.35;
     // Platform ileri koordinatta u1..u2 arasında gezer (soldaki uç)
     const u1 = 2.15;
@@ -548,8 +563,8 @@ function parcaKur(ad, k) {
     const yol = [{ kos: j + 2.5 }];
     if (engel) {
       const e0 = j + 4 + Math.floor(r() * (arasi - 6));
-      koy(e0, yur, 'x');
-      koy(e0 + 1, yur, 'x');
+      koy(e0, b, 'x');
+      koy(e0 + 1, b, 'x');
       yol.push({ kos: e0 - 0.7 }, { zip: e0 + 2.6 });
     }
     yol.push({ kos: j + w - 0.2 });
@@ -573,14 +588,14 @@ function parcaKur(ad, k) {
     const p0 = 5; // bataklığın başladığı yer
     const w = cw + p0 + 3;
     if (kalan < w) return null;
-    for (let q = p0; q < p0 + cw; q++) koy(j + q, yur, 'x');
+    for (let q = p0; q < p0 + cw; q++) koy(j + q, b, 'x');
     const aw = 2;
     const bw = 2;
     const au = 2.5;
     const bu = p0 + Math.floor((cw - bw) / 2);
     const ax = k.yon > 0 ? px(j + au) : px(j + au) - aw;
     const bx = k.yon > 0 ? px(j + bu) : px(j + bu) - bw;
-    const ti = k.terazi.push({ a: { x: ax, y: b - 2, w: aw }, b: { x: bx, y: b + 0.5, w: bw }, ra: 1.65, rb: 1.5, r: 1 }) - 1;
+    const ti = k.terazi.push({ a: { x: ax, y: b - 2, w: aw }, b: { x: bx, y: b + 0.3, w: bw }, ra: 1.65, rb: 1.3, r: 1 }) - 1;
     if (r() < 0.6) koy(j + bu, b - 3, ELMAS[renk()]);
     const X = renk();
     const Y = DIGER[X];
@@ -605,7 +620,7 @@ function parcaKur(ad, k) {
       H_.tut.unshift(L);
       return null;
     }
-    for (let q = 3; q < 3 + cw; q++) koy(j + q, yur, 'x');
+    for (let q = 3; q < 3 + cw; q++) koy(j + q, b, 'x');
     koy(j + 1, yur, L);
     koy(j + 3 + cw + 1, yur, L);
     const kx = Math.min(hx(j + 3), hx(j + 2 + cw));
