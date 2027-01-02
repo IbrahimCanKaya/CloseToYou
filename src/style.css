@@ -3102,3 +3102,6 @@ a.dugme.whatsapp {
 .yolcu-bolum-sec .yolcu-ok:disabled { opacity: 0.35; }
 .yolcu-yeni { margin: 8px auto 4px; padding: 10px 12px; max-width: 420px; border-radius: 14px; background: rgba(255, 224, 102, 0.16); border: 1px solid rgba(255, 224, 102, 0.45); text-align: left; display: flex; flex-direction: column; gap: 4px; font-size: 0.92rem; }
 .yolcu-yeni strong { font-size: 0.85rem; letter-spacing: 0.02em; opacity: 0.85; }
+
+/* Oyun yüklenemediğinde (site yeni sürüme geçmişse) */
+.oda-hata { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 360px; text-align: center; z-index: 30; display: flex; flex-direction: column; gap: 12px; }

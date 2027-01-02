@@ -1452,7 +1452,12 @@ async function odaAc(oyun, tohum, foto = null, zorluk = null) {
   document.getElementById('odaCikBtn').onclick = () => odadanCik(true);
 
   // Oyun kodu sadece gerektiğinde yüklenir
-  const { odaBaslat } = await import('./oda.js');
+  let odaBaslat;
+  try {
+    ({ odaBaslat } = await import('./oda.js'));
+  } catch (hata) {
+    return odaYuklenemedi(hata);
+  }
   // Albümden seçilen fotoğrafın geçici bağlantısı (alınamazsa puzzle rastgele fotoğrafa döner)
   let fotoUrl = null;
   if (foto) fotoUrl = await fotografBaglantisi(foto).catch(() => null);
@@ -1461,7 +1466,8 @@ async function odaAc(oyun, tohum, foto = null, zorluk = null) {
   gokSahnesi.ciftKatmani?.setVisible(false);
   await new Promise((coz) => setTimeout(coz, 60));
   gokyuzu.pause();
-  odaDurumu = await odaBaslat('oda', oyun, {
+  try {
+    odaDurumu = await odaBaslat('oda', oyun, {
     kanal,
     benimId,
     partnerId,
@@ -1473,7 +1479,35 @@ async function odaAc(oyun, tohum, foto = null, zorluk = null) {
     fotoUrl,
     bitti: oyunBitti,
   });
+  } catch (hata) {
+    gokyuzu.resume();
+    odaYuklenemedi(hata);
+  }
 }
+
+// Site yeni sürümle yayınlanınca, önceden açık kalmış sekme eski oyun dosyalarını bulamaz.
+// Böyle olursa sayfayı bir kez kendiliğinden yenile (yeni dosyalar gelir); yine olmazsa düğme göster.
+function odaYuklenemedi(hata) {
+  console.error('Oyun yüklenemedi', hata);
+  if (ekranAdi !== 'oda' || document.querySelector('.oda-hata')) return;
+  const son = Number(sessionStorage.getItem('ctyYenilendi')) || 0;
+  const yenile = () => {
+    sessionStorage.setItem('ctyYenilendi', String(Date.now()));
+    location.reload();
+  };
+  ekran.insertAdjacentHTML(
+    'beforeend',
+    `<div class="kart oda-hata"><p>${t('odaYuklenemedi')}</p><button id="odaYenileBtn">${t('odaYenile')}</button></div>`,
+  );
+  document.getElementById('odaYenileBtn').onclick = yenile;
+  if (Date.now() - son > 30000) setTimeout(yenile, 1200);
+}
+
+// Vite: dinamik yüklenen bir parçanın bağımlılığı bulunamadı (yine eski sürüm) → aynı çözüm
+window.addEventListener('vite:preloadError', (e) => {
+  e.preventDefault();
+  odaYuklenemedi(e.payload);
+});
 
 // Oyun bitince sonuç kartını göster
 function oyunBitti(sureMs, ozet = '', skor = null) {

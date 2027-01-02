@@ -11,6 +11,7 @@ const SAHNELER = {
   labirent: () => import('./oyunlar/labirent.js').then((m) => m.Labirent),
   kayik: () => import('./oyunlar/kayik.js').then((m) => m.Kayik),
   bomba: () => import('./oyunlar/bomba.js').then((m) => m.Bomba),
+  yolcu: () => import('./oyunlar/yolcu.js').then((m) => m.Yolcu),
 };
 
 // ayarlar: { kanal, benimId, partnerId, partnerAdi, tohum, bitti(sureMs, ozet) }
