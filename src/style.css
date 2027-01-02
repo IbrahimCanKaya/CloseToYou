@@ -3030,3 +3030,75 @@ a.dugme.whatsapp {
 @media (max-width: 480px) {
   .kart.ana #magazaBtn { flex-basis: 100%; }
 }
+
+/* =========================================================
+   İki Yolcu
+   ========================================================= */
+.yolcu-dom { position: absolute; inset: 0; }
+.yolcu-oyun { position: absolute; inset: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+.yolcu-sahne { position: absolute; inset: 0; }
+.yolcu-tuval { display: block; }
+.yolcu-hud {
+  position: absolute;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(420px, calc(100% - 24px));
+  padding: 6px 14px 8px;
+  border-radius: 16px;
+  background: rgba(43, 45, 66, 0.55);
+  pointer-events: none;
+  z-index: 2;
+}
+.yolcu-hud .lab-etiket b { color: var(--krem); font-variant-numeric: tabular-nums; }
+.yolcu-nokta { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: -1px; margin-right: 2px; }
+.yolcu-nokta.pembe { background: #ff8fb8; }
+.yolcu-nokta.mavi { background: #7cc4ff; }
+.yolcu-oyun .lab-bilgi { z-index: 3; top: 118px; }
+.yolcu-sayim { z-index: 3; }
+.yolcu-tuslar-alan {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: none;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 0 16px calc(18px + var(--alt));
+  z-index: 3;
+  pointer-events: none;
+}
+.yolcu-oyun.dokunmatik .yolcu-tuslar-alan { display: flex; }
+.yolcu-yon, .yolcu-sag-tuslar { display: flex; gap: 12px; pointer-events: auto; align-items: flex-end; }
+.yolcu-tus {
+  width: 78px;
+  height: 78px;
+  padding: 0;
+  border-radius: 24px;
+  background: rgba(255, 244, 230, 0.16);
+  border: 2px solid rgba(255, 244, 230, 0.35);
+  color: var(--krem);
+  font-size: 1.9rem;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.yolcu-tus.basili { background: rgba(255, 244, 230, 0.38); transform: scale(0.96); }
+.yolcu-zipla { width: 92px; height: 92px; border-radius: 50%; background: rgba(244, 194, 215, 0.3); border-color: rgba(244, 194, 215, 0.7); }
+.yolcu-eylem { background: rgba(127, 224, 184, 0.3); border-color: rgba(127, 224, 184, 0.75); }
+.yolcu-eylem[hidden] { display: none; }
+.yolcu-rol { display: flex; justify-content: center; margin: 4px 0; }
+.yolcu-rol i { display: block; width: 58px; height: 66px; border-radius: 26px; box-shadow: inset -8px -8px 0 rgba(0, 0, 0, 0.08); position: relative; }
+.yolcu-rol.pembe i { background: #ff8fb8; }
+.yolcu-rol.mavi i { background: #7cc4ff; }
+.yolcu-rol i::before, .yolcu-rol i::after { content: ''; position: absolute; top: 26px; width: 7px; height: 10px; border-radius: 50%; background: #2b2d42; }
+.yolcu-rol i::before { left: 18px; }
+.yolcu-rol i::after { right: 18px; }
+.yolcu-tuslar { margin: 0; }
+
+/* İki Yolcu: bölüm seçimi ve "bu bölümde yeni" kutusu */
+.yolcu-bolum-sec { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 6px 0 2px; }
+.yolcu-bolum-sec strong { font-size: 1.6rem; min-width: 7ch; text-align: center; }
+.yolcu-bolum-sec .yolcu-ok { width: 44px; height: 44px; padding: 0; border-radius: 50%; font-size: 1rem; }
+.yolcu-bolum-sec .yolcu-ok:disabled { opacity: 0.35; }
+.yolcu-yeni { margin: 8px auto 4px; padding: 10px 12px; max-width: 420px; border-radius: 14px; background: rgba(255, 224, 102, 0.16); border: 1px solid rgba(255, 224, 102, 0.45); text-align: left; display: flex; flex-direction: column; gap: 4px; font-size: 0.92rem; }
+.yolcu-yeni strong { font-size: 0.85rem; letter-spacing: 0.02em; opacity: 0.85; }

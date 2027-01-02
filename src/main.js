@@ -550,6 +550,7 @@ const OYUNLAR = [
   { id: 'labirent', ad: 'oyunLabirent', hazir: true },
   { id: 'kayik', ad: 'oyunKayik', hazir: true },
   { id: 'bomba', ad: 'oyunBomba', hazir: true },
+  { id: 'yolcu', ad: 'oyunYolcu', hazir: true },
 ];
 
 // profilBilgisi: partnerden az önce gelen profil yolu (veritabanını beklemeden kullanılır)
@@ -704,6 +705,7 @@ async function davetEt(oyun) {
   if (oyun === 'labirent') return labirentSecimi();
   if (oyun === 'kayik') return labirentSecimi('kayik');
   if (oyun === 'bomba') return labirentSecimi('bomba');
+  if (oyun === 'yolcu') return yolcuSecimi();
   if (oyun === 'puzzle') {
     // Premium çift puzzle'ı albümündeki bir fotoğrafla da oynayabilir
     let liste = [];
@@ -733,9 +735,9 @@ function sonZorluk() {
   }
 }
 
-function davetGonder(oyun, foto, zorluk = null) {
+function davetGonder(oyun, foto, zorluk = null, tohum = null) {
   // Tohum: iki tarafta da aynı oyun düzeninin (resim, parça dağılımı) oluşması için
-  const tohum = Math.floor(Math.random() * 1e9);
+  if (tohum === null) tohum = Math.floor(Math.random() * 1e9);
   kanal.gonder('davet', { oyun, tohum, foto, zorluk });
   const alan = document.getElementById('davetAlani');
   alan.innerHTML = '<p class="bekleniyor"></p>';
@@ -834,10 +836,58 @@ function puzzleSecimi(liste) {
   });
 }
 
+// İki Yolcu: bölüm numarası. Tohum = numara * 1e9 + rastgele (iki taraf aynı bölümü üretir)
+let yolcuEnYuksek = 1;
+const yolcuTohumu = (n) => n * 1e9 + Math.floor(Math.random() * 1e9);
+const yolcuSeviyesi = (tohum) => Math.max(1, Math.floor(Number(tohum) / 1e9) || 1);
+const yolcuZorlugu = (n) => (n <= 4 ? 'kolay' : n <= 10 ? 'orta' : 'zor');
+
+async function yolcuSecimi() {
+  const alan = document.getElementById('davetAlani');
+  alan.innerHTML = `<p class="bekleniyor">${t('bekleyin')}</p>`;
+  try {
+    const { data, error } = await supabase.rpc('yolcu_durum');
+    if (!error && Number.isInteger(data)) yolcuEnYuksek = Math.max(1, data);
+  } catch {
+    /* ilerleme okunamazsa bilinenle devam */
+  }
+  if (ekranAdi !== 'ana') return;
+  let n = yolcuEnYuksek;
+  alan.innerHTML = `
+    <div class="davet resim-secimi yolcu-secim">
+      <p>${t('yolcuBolumBaslik')}</p>
+      <div class="yolcu-bolum-sec">
+        <button class="ikincil yolcu-ok" id="yolcuGeri" aria-label="${t('yolcuBolumGeri')}">◀</button>
+        <strong id="yolcuNo"></strong>
+        <button class="ikincil yolcu-ok" id="yolcuIleri" aria-label="${t('yolcuBolumIleri')}">▶</button>
+      </div>
+      <p class="alt kucuk">${t('yolcuBolumAcik')}</p>
+      <button id="labDavetBtn">${t('davetEt')}</button>
+      <button id="vazgecBtn" class="metin-btn">${t('vazgec')}</button>
+    </div>
+  `;
+  const goster = () => {
+    document.getElementById('yolcuNo').textContent = t('yolcuBolumNo', { n });
+    document.getElementById('yolcuGeri').disabled = n <= 1;
+    document.getElementById('yolcuIleri').disabled = n >= yolcuEnYuksek;
+  };
+  document.getElementById('yolcuGeri').onclick = () => {
+    n = Math.max(1, n - 1);
+    goster();
+  };
+  document.getElementById('yolcuIleri').onclick = () => {
+    n = Math.min(yolcuEnYuksek, n + 1);
+    goster();
+  };
+  goster();
+  document.getElementById('vazgecBtn').onclick = () => (alan.innerHTML = '');
+  document.getElementById('labDavetBtn').onclick = () => davetGonder('yolcu', null, yolcuZorlugu(n), yolcuTohumu(n));
+}
+
 // Kör labirent ve İki Kürekçi: zorluk seçimi (her oyun için son seçilen hatırlanır)
 function labirentSecimi(oyun = 'labirent') {
-  const kayit = { kayik: 'ctyKayikZorluk', bomba: 'ctyBombaZorluk' }[oyun] || 'ctyLabZorluk';
-  const aciklama = { kayik: 'kayikZorluk_', bomba: 'bombaZorluk_' }[oyun] || 'labZorluk_';
+  const kayit = { kayik: 'ctyKayikZorluk', bomba: 'ctyBombaZorluk', yolcu: 'ctyYolcuZorluk' }[oyun] || 'ctyLabZorluk';
+  const aciklama = { kayik: 'kayikZorluk_', bomba: 'bombaZorluk_', yolcu: 'yolcuZorluk_' }[oyun] || 'labZorluk_';
   const alan = document.getElementById('davetAlani');
   let zorluk = 'kolay';
   try {
@@ -891,7 +941,12 @@ function davetGoster(oyun, tohum, foto = null, zorluk = null) {
   `;
   document.getElementById('davetMetni').textContent = t('davetGeldi', {
     ad: partnerAdi,
-    oyun: zorluk ? `${oyunAdi(oyun)} · ${t('zorluk_' + zorluk)}` : oyunAdi(oyun),
+    oyun:
+      oyun === 'yolcu'
+        ? `${oyunAdi(oyun)} · ${t('yolcuBolumNo', { n: yolcuSeviyesi(tohum) })}`
+        : zorluk
+          ? `${oyunAdi(oyun)} · ${t('zorluk_' + zorluk)}`
+          : oyunAdi(oyun),
   });
   document.getElementById('katilBtn').onclick = () => {
     kanal.gonder('kabul', { oyun, tohum, foto, zorluk });
@@ -1384,7 +1439,7 @@ async function odaAc(oyun, tohum, foto = null, zorluk = null) {
     .rpc('oturum_baslat', {
       p_oyun: oyun,
       p_oturum: String(tohum),
-      p_zorluk: ['puzzle', 'labirent', 'kayik', 'bomba'].includes(oyun) ? zorluk || 'kolay' : null,
+      p_zorluk: ['puzzle', 'labirent', 'kayik', 'bomba', 'yolcu'].includes(oyun) ? zorluk || 'kolay' : null,
     })
     .then(() => {});
   tekrar = { benimTohum: null, partnerTohum: null, benimFoto: null, partnerFoto: null, partnerGitti: false };
@@ -1448,14 +1503,32 @@ function oyunBitti(sureMs, ozet = '', skor = null) {
   // Partner bizden önce bitirip bir şey yaptıysa ekrana yansıt
   tekrarDurumunuCiz();
 
+  // İki Yolcu: bölüm geçildi, ilerleme kaydedilsin (iki oyuncu da çağırır, sunucu bir kez sayar)
+  if (aktifOyun.oyun === 'yolcu') {
+    const gecilen = yolcuSeviyesi(aktifOyun.tohum);
+    yolcuEnYuksek = Math.max(yolcuEnYuksek, gecilen + 1);
+  }
+  // İlerleme, yıldızdan önce kaydedilir (yıldız eklenince oturum kaydı silinir)
+  const ilerleme =
+    aktifOyun.oyun === 'yolcu'
+      ? supabase
+          .rpc('yolcu_ilerle', { p_oturum: String(aktifOyun.tohum) })
+          .then(({ data, error }) => {
+            if (!error && Number.isInteger(data)) yolcuEnYuksek = Math.max(yolcuEnYuksek, data);
+          })
+          .catch(() => {})
+      : Promise.resolve();
+
   // Gökyüzüne yıldız ekle (iki oyuncu da çağırır, veritabanı tek yıldız tutar)
-  yildizSozu = supabase
-    .rpc('yildiz_ekle', {
-      p_oyun: aktifOyun.oyun,
-      p_oturum: String(aktifOyun.tohum),
+  const oyunAdiKayit = aktifOyun.oyun;
+  const oturumKayit = String(aktifOyun.tohum);
+  yildizSozu = ilerleme
+    .then(() => supabase.rpc('yildiz_ekle', {
+      p_oyun: oyunAdiKayit,
+      p_oturum: oturumKayit,
       p_sure_ms: Math.round(sureMs),
       p_skor: Number.isInteger(skor) ? skor : null,
-    })
+    }))
     .then(({ data, error }) => {
       // Kurallara uymayan oyun (çok kısa, günlük sınır...) yıldız vermez: data boş gelir
       if (!error && data?.id) {
@@ -1478,7 +1551,7 @@ function tekrarIste() {
     kanal.gonder('tekrarKabul', { tohum: tekrar.partnerTohum, foto: tekrar.partnerFoto });
     return tekrarBaslat(tekrar.partnerTohum, tekrar.partnerFoto);
   }
-  tekrar.benimTohum = Math.floor(Math.random() * 1e9);
+  tekrar.benimTohum = aktifOyun.oyun === 'yolcu' ? yolcuTohumu(yolcuSeviyesi(aktifOyun.tohum) + 1) : Math.floor(Math.random() * 1e9);
   tekrar.benimFoto = siradakiAlbumFotografi();
   kanal.gonder('tekrarIstek', { oyun: aktifOyun.oyun, tohum: tekrar.benimTohum, foto: tekrar.benimFoto });
   tekrarDurumunuCiz();
@@ -1514,6 +1587,11 @@ function partnerBitistenAyrildi() {
   if (ekranAdi === 'bitis') tekrarDurumunuCiz();
 }
 
+// İki Yolcu'da "tekrar oyna" bir sonraki bölümü açar
+function tekrarYazisi() {
+  return aktifOyun?.oyun === 'yolcu' ? t('yolcuSonraki') : t('tekrarOyna');
+}
+
 function tekrarDurumunuCiz() {
   const btn = document.getElementById('tekrarBtn');
   const durum = document.getElementById('tekrarDurum');
@@ -1521,7 +1599,7 @@ function tekrarDurumunuCiz() {
   durum.classList.remove('istek');
   if (tekrar.partnerGitti) {
     btn.disabled = true;
-    btn.textContent = t('tekrarOyna');
+    btn.textContent = tekrarYazisi();
     durum.textContent = t('partnerDondu', { ad: partnerAdi });
   } else if (tekrar.benimTohum) {
     btn.disabled = true;
@@ -1529,12 +1607,12 @@ function tekrarDurumunuCiz() {
     durum.textContent = '';
   } else if (tekrar.partnerTohum) {
     btn.disabled = false;
-    btn.textContent = t('tekrarOyna');
+    btn.textContent = tekrarYazisi();
     durum.textContent = t('tekrarIstiyor', { ad: partnerAdi });
     durum.classList.add('istek');
   } else {
     btn.disabled = false;
-    btn.textContent = t('tekrarOyna');
+    btn.textContent = tekrarYazisi();
     durum.textContent = '';
   }
 }
@@ -1544,7 +1622,8 @@ async function tekrarBaslat(tohum, foto = null) {
   ekranAdi = 'gecis'; // çift tıklama / çift mesajla iki kez başlamasın
   odaDurumu?.kapat();
   odaDurumu = null;
-  await odaAc(aktifOyun.oyun, tohum, foto, aktifOyun.zorluk);
+  const zorluk = aktifOyun.oyun === 'yolcu' ? yolcuZorlugu(yolcuSeviyesi(tohum)) : aktifOyun.zorluk;
+  await odaAc(aktifOyun.oyun, tohum, foto, zorluk);
 }
 
 async function odadanCik(partnereHaberVer) {
